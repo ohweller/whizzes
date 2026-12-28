@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));NET=os.environ.get('PEER',ROOT);WEB=int(os.environ.get('WEB',8571));SIG=WEB+1;OUT='/tmp/fr';os.makedirs(OUT,exist_ok=True)
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
-srv=http.server.ThreadingHTTPServer(('127.0.0.1',WEB),functools.partial(H,directory=ROOT+'/dist'));threading.Thread(target=srv.serve_forever,daemon=True).start()
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',WEB),functools.partial(H,directory=os.environ.get('DIST',ROOT+'/dist')));threading.Thread(target=srv.serve_forever,daemon=True).start()
 PUB=os.environ.get('PUB') # PUB=1: a server that behaves like the public one
 sig=subprocess.Popen(['node',ROOT+'/test/pubserver.mjs',str(SIG)] if PUB else ['node',NET+'/node_modules/peer/dist/bin/peerjs.js','--host','127.0.0.1','--port',str(SIG)],stdout=open('/tmp/pub.log','w'),stderr=subprocess.STDOUT);time.sleep(1.5)
 errs=[];URL=f'http://127.0.0.1:{WEB}/?sig={SIG}'+('&pub=1' if PUB else '')

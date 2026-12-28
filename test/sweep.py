@@ -78,6 +78,11 @@ def small_five(b):
             step(p);p.wait_for_timeout(300)
     shot(g,'small-draw');r=g.evaluate("()=>[document.documentElement.scrollWidth,document.querySelector('.play').scrollHeight,innerHeight,...['.cta','.tools','.rivals'].map(q=>{const r=document.querySelector(q).getBoundingClientRect();return r.bottom})]");print('   small',r);assert r[0]<=360 and max(r[3:])<=601,r
 @case
+def scenery_kept(b):
+    h,c=new(b);tap(h,'badd');begin([h]);h.wait_for_timeout(500);step(h);h.wait_for_timeout(1500);h.evaluate("__whizz.F.room.runBots=()=>{}")
+    r=h.evaluate("async()=>{const r=__whizz.F.room,q=s=>document.querySelector(s),a=q('[data-still=land]').firstChild,road=q('#road'),n=()=>[...road.children].map(e=>e.k),was=new Map([...road.children].map(e=>[e.k,e])),p=r.X.g.players[0];p.pos+=3;r.change();await new Promise(f=>setTimeout(f,1200));const k=n();return[a===q('[data-still=land]').firstChild,road===q('#road'),k.filter(x=>was.has(x)).every(x=>was.get(x)===[...road.children].find(e=>e.k===x)),new Set(k).size===k.length,k.at(-1),k.filter(x=>x[0]==='s').map(x=>+x.slice(1)).every((v,i,l)=>!i||v<l[i-1])]}");assert r==[True,True,True,True,'pme',True],r
+    s=h.evaluate("()=>{for(const e of document.querySelectorAll('.spot[data-a]')){const r=e.querySelector('rect:last-child').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(document.elementFromPoint(x,y)?.closest('[data-a]')===e)return[x,y]}}");assert s,'no landmark can be tapped';h.mouse.click(*s);h.wait_for_timeout(200);assert h.query_selector('.spotn')
+@case
 def leave_twice(b):
     h,c=new(b);g=join(b,c,'Sam');begin([h,g])
     for p in (g,h):

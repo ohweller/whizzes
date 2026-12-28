@@ -60,7 +60,7 @@ export const EXTRAS=[[2,1,FLOWERS('#F3B43C','#fff')],[5,1,RABBIT],[8,1,ROCKS],[1
 const FARSIDE=[[-2,-84,254,1.55],[-1,24,249,1.55],[0,122,242,1.5],[1,190,236,1.32],[2,232,226,1.08],[3,250,216,.84],[4,268,211,.62],[5,286,208,.46],[6.300,300,206,.26]],
   NEARSIDE=[[2,236,346,1.2],[2.500,284,328,1.1],[3,322,316,1.05],[3.400,352,300,1],[4,392,240,.8],[5,364,162,.7],[6,300,146,.5],[7,246,142,.4]];
 const spotPos=(L,u)=>{for(let i=1;i<L.length;i++)if(u<=L[i][0]&&u>=L[i-1][0]){const a=L[i-1],b=L[i],t=(u-a[0])/(b[0]-a[0]);return[1,2,3].map(k=>a[k]+(b[k]-a[k])*t);}return null;};
-let lastAt=null,nameOf=null,tapped=0,sign='';
+let lastAt=null,nameOf=null,tapped=0,sign=[];
 // The name label. Draw it last, so nothing covers it.
 export const placeName=()=>sign;
 export const tapPlace=i=>{nameOf=i;tapped++;};
@@ -68,9 +68,9 @@ export const tapPlace=i=>{nameOf=i;tapped++;};
    A place's name shows for a moment when you reach or pass it, or when you tap it. */
 export function scenery(cam,at){
   if(at===null)nameOf=null;else if(at!==lastAt){const got=LANDMARKS.filter(([i])=>i<=at&&(lastAt===null?i===at:i>lastAt)).at(-1);nameOf=got&&cam-got[0]<=1.500?got[0]:null;lastAt=at;}
-  let o='';sign='';const put=(L,i,art,name)=>{const p=spotPos(L,i-cam);if(!p)return;const[x,y,k]=p;
-    o+=`<g ${name?`data-a="spot:${i}"`:''} class="spot" transform="translate(${f1(x)} ${f1(y)}) scale(${k.toFixed(3)})"><ellipse cy="1" rx="${name?36:24}" ry="3.500" class="shd"/>${art}${name?'<rect x="-40" y="-56" width="80" height="60" fill="transparent"/>':''}</g>`;
-    if(name&&nameOf===i){const w=name.length*7.7+24,cx=Math.max(w/2+8,Math.min(382-w/2,x));sign=`<g class="spotn" data-k="${i}-${tapped}" transform="translate(${f1(cx)} ${f1(Math.max(116,y-(i===47?66:56)*k-16))})"><rect x="${f1(-w/2)}" y="-14" width="${f1(w)}" height="28" rx="8"/><text y="5.500">${name}</text></g>`;}};
+  const o=[];sign=[];const put=(L,i,art,name)=>{const p=spotPos(L,i-cam);if(!p)return;const[x,y,k]=p;
+    o.push([(name?'l':'x')+i,'spot',`translate(${f1(x)} ${f1(y)}) scale(${k.toFixed(3)})`,`<ellipse cy="1" rx="${name?36:24}" ry="3.500" class="shd"/>${art}${name?'<rect x="-40" y="-56" width="80" height="60" fill="transparent"/>':''}`,name&&'spot:'+i]);
+    if(name&&nameOf===i){const w=name.length*7.7+24,cx=Math.max(w/2+8,Math.min(382-w/2,x));sign=[[`n${i}-${tapped}`,'spotn',`translate(${f1(cx)} ${f1(Math.max(116,y-(i===47?66:56)*k-16))})`,`<rect x="${f1(-w/2)}" y="-14" width="${f1(w)}" height="28" rx="8"/><text y="5.500">${name}</text>`]];}};
   const all=[...LANDMARKS.map(([i,n,a])=>[i,0,a,n]),...EXTRAS].sort((a,b)=>b[0]-a[0]);
   for(const[i,side,art,name]of all)put(side?NEARSIDE:FARSIDE,i,art,name);
   return o;}

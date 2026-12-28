@@ -6,7 +6,7 @@ import {friends} from './friends.js';
 import {DEFS} from './icons.js';
 import {land,front,cabin,homeArt,overArt,bagTop,scenery,placeName,tapPlace} from './scene.js';
 import {HOWTO,RULES,fill} from './rules.js';
-export const VERSION='0.9.2';
+export const VERSION='0.9.3';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const PC=['#945A05','#2F6B52','#6A4C9C','#B5432A','#2B6C93'];
@@ -46,28 +46,40 @@ const leads=(g,p)=>p.pts>0&&p.pts===Math.max(...g.players.map(q=>q.pts)),lead=(g
 /* the road, seen from where you stand: slot 0 is your space, slot 1 the next, and so on up to the cabin */
 const WAY=[[-150,286,1.06],[-42,282,1.06],[50,276,1.05],[136,271,1.03],[220,262,1],[298,244,.95],[346,206,.85],[318,177,.68],[266,164,.55],[220,157,.46],[186,150,.38],[172,142,.31],[182,135,.26],[198,131,.22],[208,128,.19],[213,126,.17],[216,124,.15],[217,122,.13]];
 const slot=u=>{const x=Math.min(WAY.length-3.001,Math.max(0,u+2)),i=Math.floor(x),t=x-i,q=[WAY[Math.max(0,i-1)],WAY[i],WAY[i+1],WAY[i+2]||WAY[i+1]];return[0,1,2].map(k=>{const[a,b,c,d]=q.map(v=>v[k]);return .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);});};
-const pin=(x,y,col,t,r,k,me)=>`<g class="pin ${me?'you':''}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(2)})"><path d="M0 0C${-r*.5} ${-r*.8} ${-r} ${-r*1.2} ${-r} ${-r*1.6}a${r} ${r} 0 1 1 ${2*r} 0C${r} ${-r*1.2} ${r*.5} ${-r*.8} 0 0z" fill="${col}"/><text y="${-r*1.6+5}">${esc(t)}</text></g>`;
-const road=(a,b,w,c)=>{const n=Math.max(1,Math.ceil((b-a)*3));let o='';for(let i=0;i<n;i++){const p=slot(a+(b-a)*i/n),q=slot(a+(b-a)*(i+1)/n);o+=`<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}" stroke-width="${(w*(p[2]+q[2])/2).toFixed(1)}" class="${c}"/>`;}return o;};
+// Things on the road are lists of [key, class, transform, inside], so a frame only has to move them.
+const at3=(x,y,k)=>`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(3)})`;
+const pin=(id,x,y,col,t,r,k,me)=>['p'+id,`pin ${me?'you':''}`,at3(x,y,k),`<path d="M0 0C${-r*.5} ${-r*.8} ${-r} ${-r*1.2} ${-r} ${-r*1.6}a${r} ${r} 0 1 1 ${2*r} 0C${r} ${-r*1.2} ${r*.5} ${-r*.8} 0 0z" fill="${col}"/><text y="${-r*1.6+5}">${esc(t)}</text>`];
+// One smooth ribbon that narrows with distance, built once per frame for both its edge and its surface.
+const ribbon=(a,b,ws)=>{const n=Math.max(1,Math.ceil((b-a)*3)),P=Array.from({length:n+1},(_,i)=>slot(a+(b-a)*i/n)),N=P.map((_,i)=>{const p=P[Math.max(0,i-1)],q=P[Math.min(n,i+1)],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(p[1]-q[1])/l,(q[0]-p[0])/l];});
+  return ws.map(([w,v])=>{const side=k=>P.map((p,i)=>`${(p[0]+k*N[i][0]*w*p[2]/2).toFixed(1)} ${(p[1]+k*N[i][1]*w*p[2]/2).toFixed(1)}`);return`<path d="M${side(1).join('L')}L${side(-1).reverse().join('L')}z" style="fill:var(${v})"/>`;}).join('');};
 let cam=null,camTo=null,hop=0,raf=0;
 // A stone shows its space number. Far stones are too small to read, so they show only a ruby.
-function stone(i,u,x,y,k,ruby){const near=k>.66;return`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(3)})" class="stone ${Math.abs(u)<.5?'now':u<0?'past':ruby?'ruby':''}"><ellipse cy="3" rx="25" ry="16.500" class="ss"/><ellipse rx="25" ry="16.500" class="sf"/>${near?`<text y="7">${i}</text>`:''}${ruby?`<use href="#s-ruby" x="${near?13:-8}" y="${near?-24:-9}" width="${near?17:16}" height="${near?17:16}"/>`:''}</g>`;}
+function stone(i,u,x,y,k,ruby){const near=k>.66;return['s'+i,`stone ${Math.abs(u)<.5?'now':u<0?'past':ruby?'ruby':''}`,at3(x,y,k),`<ellipse cy="3" rx="25" ry="16.500" class="ss"/><ellipse rx="25" ry="16.500" class="sf"/>${near?`<text y="7">${i}</text>`:''}${ruby?`<use href="#s-ruby" x="${near?13:-8}" y="${near?-24:-9}" width="${near?17:16}" height="${near?17:16}"/>`:''}`];}
 // Moose tracks between the stones, stepping left and right along the road.
 const HOOF='M-1 -6C-5 -5 -6 1 -4.500 5C-3 7 -1 6 -.8 4zM1 -6C5 -5 6 1 4.500 5C3 7 1 6 .8 4z';
 function track(i,u){const[x,y,k]=slot(u),b=slot(u+.05),a=slot(u-.05),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,t=Math.atan2(dy,dx)*180/Math.PI+90,side=i%2?1:-1;
-  return`<path d="${HOOF}" class="hoof" transform="translate(${(x-dy/l*side*8*k).toFixed(1)} ${(y+dx/l*side*8*k).toFixed(1)}) scale(${(k*1.05).toFixed(2)} ${(k*.8).toFixed(2)}) rotate(${t.toFixed(0)})"/>`;}
-function roadHTML(){const g=S.g;if(!g)return'';const m=me(),home=E.base(m),hide=E.potsHidden(g)&&g.players.some(p=>p.st==='draw'),end=54-cam,top=Math.min(end,14.9),at=Math.round(cam);
-  let o=road(-1.9,top,60,'r0')+road(-1.9,top,55,'r1');const cs=slot(Math.min(end,14.9)),ck=Math.max(.6,Math.min(1.7,cs[2]*1.75));
-  o+=`<g transform="translate(${(cs[0]).toFixed(1)} ${(cs[1]+2-ck*3).toFixed(1)}) scale(${ck.toFixed(2)})">${cabin}</g>`+scenery(cam,camTo===cam?at:null);
+  return['h'+i,'hoof',`translate(${(x-dy/l*side*8*k).toFixed(1)} ${(y+dx/l*side*8*k).toFixed(1)}) scale(${(k*1.05).toFixed(2)} ${(k*.8).toFixed(2)}) rotate(${t.toFixed(0)})`,`<path d="${HOOF}"/>`];}
+function roadList(){const g=S.g;if(!g)return[];const m=me(),home=E.base(m),hide=E.potsHidden(g)&&g.players.some(p=>p.st==='draw'),end=54-cam,top=Math.min(end,14.9),at=Math.round(cam);
+  const o=[['way','','',ribbon(-1.9,top,[[60,'--edge'],[55,'--road']])]];const cs=slot(Math.min(end,14.9)),ck=Math.max(.6,Math.min(1.7,cs[2]*1.75));
+  o.push(['cabin','',at3(cs[0],cs[1]+2-ck*3,ck),cabin],...scenery(cam,camTo===cam?at:null));
   for(let i=Math.min(53,Math.floor(cam+14));i>=Math.max(0,Math.ceil(cam-1.6));i--){const u=i-cam,[x,y,k]=slot(u),T=TRACK[i];
-    if(k>.4&&i<53)o+=track(i,u+.5);o+=stone(i,u,x,y,k,T.ruby);if(i===home&&u<-.4)o+=`<g class="sflag" transform="translate(${(x+4*k).toFixed(1)} ${(y-8*k).toFixed(1)}) scale(${k.toFixed(2)})"><path d="M0 0V-34"/><path d="M0 -34H22L16 -27L22 -20H0z" class="ff"/></g>`;}
-  const seen={};if(!hide)for(const p of others(g).sort((a,b)=>E.score(b)-E.score(a))){const q=E.score(p),u=q-cam;if(u<-1.3||u>13)continue;const[x,y,k]=slot(u),n=seen[q]=(seen[q]??-1)+1;o+=pin(x+(n*15+(q===at?-20:-9))*k,y-9*k,p.boom?'#6B7280':pc(p.id),p.name[0],13,Math.max(.98,k));}
-  const[x,y]=slot(0);return o+pin(x,y-10-hop,pc(mi()),m.name[0]||'Y',15,1,1)+placeName();}
+    if(k>.4&&i<53)o.push(track(i,u+.5));o.push(stone(i,u,x,y,k,T.ruby));if(i===home&&u<-.4)o.push(['flag','sflag',at3(x+4*k,y-8*k,k),`<path d="M0 0V-34"/><path d="M0 -34H22L16 -27L22 -20H0z" class="ff"/>`]);}
+  const seen={};if(!hide)for(const p of others(g).sort((a,b)=>E.score(b)-E.score(a))){const q=E.score(p),u=q-cam;if(u<-1.3||u>13)continue;const[x,y,k]=slot(u),n=seen[q]=(seen[q]??-1)+1;o.push(pin(p.id,x+(n*15+(q===at?-20:-9))*k,y-9*k,p.boom?'#6B7280':pc(p.id),p.name[0],13,Math.max(.98,k)));}
+  const[x,y]=slot(0);o.push(pin('me',x,y-10-hop,pc(mi()),m.name[0]||'Y',15,1,1),...placeName());return o;}
 // The view glides along the road, hopping one space at a time.
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 function rollTo(t){if(cam===null||still()){cam=camTo=t;return;}if(camTo===t)return;const from=cam,d=Math.abs(t-from),dur=t<from?450:Math.min(1300,170*d+120)*(set.fast?.5:1),t0=performance.now();let last=Math.floor(from);camTo=t;cancelAnimationFrame(raf);
   const step=now=>{const f=Math.min(1,Math.max(0,(now-t0)/dur));cam=f===1?t:from+(t-from)*f;hop=t>from?Math.abs(Math.sin(Math.PI*cam))*13:0;if(t>from&&Math.floor(cam)>last){last=Math.floor(cam);tone(420+last*9,.05,'triangle',.05);}
-    const r=$('#road');if(r)r.innerHTML=roadHTML();if(f<1)raf=requestAnimationFrame(step);else{hop=0;if(r)r.innerHTML=roadHTML();}};raf=requestAnimationFrame(step);}
-function map(){return`<svg class="hill" viewBox="0 36 390 294" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The road ahead. You are at space ${E.score(me())} of 53">${land('sky')}<g id="road">${roadHTML()}</g>${front}</svg>`;}
+    if(f===1)hop=0;drawRoad();if(f<1)raf=requestAnimationFrame(step);};raf=requestAnimationFrame(step);}
+function map(){return`<svg class="hill" viewBox="0 36 390 294" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The road ahead. You are at space ${E.score(me())} of 53"><g data-still="land"></g></svg><svg class="hill over" viewBox="0 36 390 294" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g id="road" data-still="road"></g></svg><svg class="hill over" viewBox="0 36 390 294" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g data-still="front"></g></svg>`;}
+// The scenery never changes, so it is put in once and left alone. The road is redrawn only when something on it moved.
+const STILL={land:land('sky'),front};
+function drawRoad(){const r=$('#road');if(!r)return;
+  const L=roadList(),old=new Map([...r.children].map(e=>[e.k,e])),set=(e,n,v)=>{if(e[n]!==v){e[n]=v;e.setAttribute(n==='tf'?'transform':'class',v);}};let at=r.firstElementChild;
+  for(const[k,c,t,h,tap]of L){let e=old.get(k);if(e)old.delete(k);else{e=document.createElementNS('http://www.w3.org/2000/svg','g');e.k=k;if(tap)e.dataset.a=tap;}
+    if(e.h!==h){e.h=h;e.innerHTML=h;}set(e,'tf',t);set(e,'cl',c);if(e===at)at=at.nextElementSibling;else r.insertBefore(e,at);}
+  for(const e of old.values())e.remove();}
+const dress=()=>{for(const e of document.querySelectorAll('[data-still]:empty'))if(STILL[e.dataset.still])e.innerHTML=STILL[e.dataset.still];drawRoad();};
 const trip=()=>{const q=E.score(me());return`<button class="trip" data-a="track" aria-label="See the whole road. You are at space ${q} of 53">Space ${q}<i class="bar2"><b style="width:${q/53*100}%"></b></i></button>`;};
 /* draw screen */
 const PSTATE=p=>p.boom?['fizz','Fizzled']:p.st==='draw'?(p.ready?['ready','Ready']:['draw','Drawing']):['stop','Stopped'];
@@ -237,14 +249,14 @@ function gameView(){const g=S.g,m=me(),need=resNeed();if(g.phase==='over'&&S.res
 const onlyMe=()=>{const w=E.waitingOn(S.g);return w.length===1&&w[0]===mi()&&S.intro>=S.g.round&&!S.anim&&(S.g.phase!=='draw'||me().placed>0);};
 /* tiny DOM patcher, so a bot's move never swallows your tap */
 function patch(a,b){if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||(a.nodeType===1&&a.getAttribute('data-k')!==b.getAttribute('data-k'))){a.replaceWith(b);return;}
-  if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return;}if(a.nodeType!==1)return;
+  if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return;}if(a.nodeType!==1||a.dataset.still&&a.dataset.still===b.dataset.still)return;
   for(const x of[...a.attributes])if(!b.hasAttribute(x.name))a.removeAttribute(x.name);for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);
   const A=[...a.childNodes],B=[...b.childNodes];for(let i=0;i<Math.max(A.length,B.length);i++){if(!B[i])A[i].remove();else if(!A[i])a.append(B[i]);else patch(A[i],B[i]);}}
-let lastScreen='',lastView='',viewAt=0,opener='';
-function render(){wearLook(set);const v={friends:F.joinView,room:F.lobbyView,home:homeView,setup:setupView,how:howView,rules:rulesView,game:gameView}[S.screen]();const h=S.screen==='game'?v:v+sheets();const t=document.createElement('div');t.id='app';t.innerHTML=h;const key=S.screen+(S.screen==='game'?S.g.phase:''),sh=t.querySelector('.sheet')?.dataset.k||'',view=key+'|'+sh,had=lastView.split('|')[1];
+let was='',lastScreen='',lastView='',viewAt=0,opener='';
+function render(){wearLook(set);const v={friends:F.joinView,room:F.lobbyView,home:homeView,setup:setupView,how:howView,rules:rulesView,game:gameView}[S.screen]();const h=S.screen==='game'?v:v+sheets();if(h===was){dress();return;}was=h;const t=document.createElement('div');t.id='app';t.innerHTML=h;const key=S.screen+(S.screen==='game'?S.g.phase:''),sh=t.querySelector('.sheet')?.dataset.k||'',view=key+'|'+sh,had=lastView.split('|')[1];
   if(sh)for(const e of t.children)if(!e.matches('.veil,.sheet'))e.inert=true;
   if(view!==lastView&&sh&&!had)opener=document.activeElement?.closest?.('[data-a]')?.dataset.a||opener;
-  patch($('#app'),t);if(key!==lastScreen){lastScreen=key;scrollTo(0,0);}
+  patch($('#app'),t);dress();was=h;if(key!==lastScreen){lastScreen=key;scrollTo(0,0);}
   if(view!==lastView){const first=!lastView;lastView=view;viewAt=performance.now();const f=x=>x?.focus({preventScroll:true});
     if(sh)f($('.sheet'));else if(!first&&(document.activeElement===document.body||!document.activeElement))f(opener&&document.querySelector(`[data-a="${CSS.escape(opener)}"]`)||$('[data-a=draw]'));}}
 /* play */
