@@ -1,0 +1,112 @@
+// Game data for The Whizzes of Whitingberg. All wording here is original.
+export const LAST = 53, MAX_POS = 52;
+const RUBY = new Set([5,9,13,16,20,24,28,30,34,36,40,42,46,50,52]);
+const PSTEP = [6,10,14,18,22,26,29,32,35,38,41,44,48,51,53];
+export const TRACK = Array.from({length:54},(_,i)=>({
+  coins: i<=15 ? i : i===53 ? 35 : 15+Math.floor((i-15)/2),
+  pts: PSTEP.filter(s=>s<=i).length, ruby: RUBY.has(i) }));
+export const TAILS = new Set([1,4,7,10,...Array.from({length:19},(_,i)=>12+2*i)]);
+export const TUBES = [null,{ruby:1},{pts:1},{chip:'b1'},{pts:2},{chip:'k1'},{pts:2},{chip:'r2'},{pts:3},{chip:'p1'},{pts:3},{chip:'y4'},{pts:4}];
+export const DIE = ['pt1','pt1','pt2','ruby','start','orange'];
+// Chip counts for 2 to 4 players. They add up to 216.
+export const SUPPLY = {w1:20,w2:8,w3:4,o1:20,g1:15,g2:10,g4:13,b1:14,b2:10,b4:10,r1:12,r2:8,r4:10,y1:13,y2:6,y4:10,p1:15,k1:18};
+const WHITES5 = {w1:25,w2:10,w3:5}; // exactly enough for 5 bags, with the extra white 1 in round 6
+// The supply for one game. 5 players get a quarter more of everything, rounded up.
+export function supplyFor(n,cfg={}){
+  const s={...SUPPLY,...(cfg.big?{o6:10}:{})};
+  if(n>4)for(const c in s)s[c]=WHITES5[c]??Math.ceil(s[c]*1.25);
+  if(cfg.books?.t)s.t1=30;
+  return s;
+}
+export const MAX_PLAYERS = 5;
+export const START_BAG = ['w1','w1','w1','w1','w2','w2','w3','o1','g1'];
+export const COLOURS = { // chips go by their colour, except pumpkins (orange) and locoweed (blue-green)
+  w:{colour:'White'}, o:{colour:'Pumpkin'}, g:{colour:'Green'}, b:{colour:'Blue'}, r:{colour:'Red'}, y:{colour:'Yellow'}, p:{colour:'Purple'}, k:{colour:'Black'}, t:{colour:'Locoweed'} };
+export const BUYABLE = ['o','g','b','r','y','p','k'];
+export const VARIED = ['g','b','r','y','p'];
+export const VERSIONS = {g:6,b:6,r:6,y:6,p:6,t:5}; // how many versions each colour has. Black: its usual rule, or 5 or 6. Locoweed: 0 is off
+export const UNLOCK = {y:2,p:3};
+// when: 'draw' = happens as you draw, 'end' = happens after everyone stops
+export const BOOKS = {
+  o:{1:{price:{1:3},when:'none',short:'Just moves you 1.',long:'No special power. It is cheap, and every one makes your bag a little safer.',eg:'Draw it and move 1 space.'},
+     2:{price:{1:3,6:22},when:'none',short:'Just moves you 1 or 6.',long:'No special power. The big pumpkin costs a lot, but it moves you 6. Pumpkins can never be upgraded.',eg:'Draw a pumpkin 6 and move 6 spaces.'}},
+  w:{1:{price:{},when:'draw',short:'Total over 7 and you fizzle.',long:'Moves you its number, but the numbers add up. Go past your limit (normally 7) and your pot fizzles.',eg:'You have 3 + 2 + 1 = 6. A white 2 makes 8, so you fizzle.'}},
+  k:{1:{price:{1:10},when:'end',short:'Beat a neighbour to move your start up.',long:'Count the black chips in your pot. More than one neighbour: move your start up 1. More than both: also gain a ruby.',eg:'You have 2. Left has 1, right has 2: move your start up 1.'},
+     2:{price:{1:10},when:'end',short:'Tie or beat your rival for a bonus.',long:'Same number as your rival (at least 1): move your start up 1. More than your rival: also gain a ruby.',eg:'You have 2, they have 1: start up 1 and a ruby.'},
+     5:{price:{1:10},when:'end',short:'Goes to your left neighbour, but pays you.',long:'Any black chip you gain goes in your left neighbour\'s bag, and your start moves up 1. After drawing, gain 1 ruby for each black in their pot. Also gain 1 ruby for each black among your own last two chips.',eg:'Your left neighbour drew 2 blacks: you gain 2 rubies.'},
+     6:{price:{1:9},when:'end',short:'Furthest black moves its start up.',long:'Compare every black chip in every pot. The one furthest along moves its owner\'s start up 1. The next furthest wins its owner a ruby. Ties all get the prize, and you can win both.',eg:'Your blacks are on 20 and 14, the best rival black is on 11: start up 1 and a ruby.'}},
+  g:{1:{price:{1:4,2:8,4:14},when:'end',short:'In your last two chips? Gain a ruby.',long:'For each green among the last two chips in your pot, gain 1 ruby.',eg:'You finish with green, then pumpkin: 1 ruby.'},
+     2:{price:{1:6,2:11,4:18},when:'end',short:'In your last two chips? Win a free chip.',long:'For each green among your last two chips, add a chip to your bag. Green 1: a pumpkin. Green 2: a blue 1 or red 1. Green 4: a yellow 1 or purple 1.',eg:'You finish on a green 4: pick a yellow 1 or purple 1.'},
+     3:{price:{1:6,2:11,4:21},when:'end',short:'Whites exactly 7? Leap forward.',long:'If your white chips total exactly 7, your last chip moves on by the total of all green numbers in your pot.',eg:'Whites are 7 and you have green 4 and green 1: move 5 more.'},
+     4:{price:{1:4,2:8,4:14},when:'end',short:'In your last two chips? Cheap start boost.',long:'For each green among your last two chips, you may pay 1 ruby to move your start up 1.',eg:'Last two are both green: pay 2 rubies, move up 2.'},
+     5:{price:{1:5,2:9,4:16},when:'end',short:'In your last two chips? Pick a chip to start with.',long:'For each green among your last two chips, pick a chip from your pot. Its number cannot be bigger than the green. It is placed for you at the start of the next round, power and all.',eg:'You finish on a green 2: start the next round with a red 2 already placed.'},
+     6:{price:{1:4,2:8,4:14},when:'end',short:'In your last two chips? Roll the bonus die.',long:'For each green among your last two chips, roll the bonus die once. Its number does not matter, and a fizzle does not stop it.',eg:'Your last two are both green: roll twice.'}},
+  b:{1:{price:{1:5,2:10,4:19},when:'draw',short:'Peek at that many chips, keep one.',long:'Draw as many extra chips as its number. Put one in your pot if you like. The rest go back.',eg:'Blue 2: look at 2 chips, place one or neither.'},
+     2:{price:{1:5,2:10,4:19},when:'draw',short:'Shields your next few draws.',long:'If you fizzle within that many draws, you still get points and shopping, but no bonus die. Shields do not add up.',eg:'Blue 2: your next 2 draws are shielded.'},
+     3:{price:{1:4,2:8,4:14},when:'draw',short:'Lands on a ruby space? Gain a ruby.',long:'If this chip lands on a ruby space, gain 1 ruby right away. Its number does not matter.',eg:'It lands on space 9: 1 ruby.'},
+     4:{price:{1:5,2:10,4:19},when:'draw',short:'Lands on a ruby space? Gain points.',long:'If this chip lands on a ruby space, gain points equal to its number.',eg:'A blue 4 lands on space 13: 4 points.'},
+     5:{price:{1:8,2:15,4:19},when:'draw',short:'Enough pumpkins? Gain points.',long:'If your pot already has at least as many pumpkins as this chip\'s number, gain that many points. The size of the pumpkins does not matter.',eg:'3 pumpkins in the pot: a blue 2 gives 2 points, a blue 4 gives none.'},
+     6:{price:{1:5,2:10,4:18},when:'draw',short:'Gain rubies for recent white 1s.',long:'Look back over as many chips as its number. Gain 1 ruby for each white 1 among them.',eg:'White 1, green, white 1, then a blue 4: 2 rubies.'}},
+  r:{1:{price:{1:6,2:10,4:16},when:'draw',short:'Goes further with pumpkins in the pot.',long:'With 1 or 2 pumpkins already in your pot, moves 1 extra. With 3 or more, moves 2 extra.',eg:'3 pumpkins in the pot: a red 2 moves 4.'},
+     2:{price:{1:4,2:8,4:14},when:'draw',short:'Save it, then add it after you stop.',long:'Set it beside your pot. After you stop or fizzle, place it, keep it for a later round, or put it in your bag.',eg:'You stop, then place a saved red 4 and move 4 more.'},
+     3:{price:{1:5,2:9,4:15},when:'draw',short:'After a white, adds that white.',long:'If the chip before it is white, it also moves that white number.',eg:'White 2, then red 1: the red moves 3.'},
+     4:{price:{1:7,2:11,4:17},when:'draw',short:'Later white 1s move 2.',long:'Once a red is in your pot, each white 1 you draw moves 2 spaces. It still counts as only 1 towards a fizzle.',eg:'Red, then white 1: the white moves 2.'},
+     5:{price:{1:6,2:11,4:18},when:'draw',short:'Moves as far as your best red.',long:'Moves its own number, or the biggest red number already in your pot if that is more.',eg:'Red 4 in the pot: a red 1 moves 4.'},
+     6:{price:{1:7,2:11,4:17},when:'draw',short:'Draw a spare chip to use when you like.',long:'After placing it, draw one more chip and hold it beside your pot. Add it whenever you like this round, between draws or after you stop. You have to use it, even if it is a white that fizzles you.',eg:'You hold a white 2: add it now, while your whites are low.'}},
+  y:{1:{price:{1:8,2:12,4:18},when:'draw',short:'Right after a white? Put that white back.',long:'If the chip you drew just before it was white, you may put that white back in your bag. You keep the distance.',eg:'White 3, then yellow: whites drop by 3.'},
+     2:{price:{1:9,2:13,4:19},when:'draw',short:'Your next chip moves double.',long:'The next chip you place moves twice its number. Any bonus spaces are added after. The yellow number does not matter.',eg:'Yellow, then green 2: the green moves 4.'},
+     3:{price:{1:8,2:12,4:18},when:'draw',short:'Raises your fizzle limit.',long:'Your first yellow raises your white limit by 1. Your third raises it by 1 more.',eg:'One yellow: you fizzle above 8, not 7.'},
+     4:{price:{1:8,2:12,4:18},when:'draw',short:'Each one goes further than the last.',long:'Your first yellow moves 1 extra, your second 2 extra, your third 3 extra. After that, no extra.',eg:'Your second yellow is a 1: it moves 3.'},
+     5:{price:{1:10,2:14,4:20},when:'draw',short:'Borrows the number of another chip.',long:'Draw one more chip and add its number to this move. That chip then goes back in your bag. A white is safe here and cannot fizzle you.',eg:'Yellow 2, then a white 3 comes out: move 5.'},
+     6:{price:{1:8,2:12,4:18},when:'draw',short:'Pay a ruby to go 3 further.',long:'When you place it, you may pay 1 ruby to move it 3 more spaces. Only once for each chip.',eg:'Yellow 1 and a ruby: move 4.'}},
+  p:{1:{price:{1:9},when:'end',short:'More of these, bigger bonus.',long:'1 in your pot: 1 point. 2: 1 point and a ruby. 3 or more: 2 points and move your start up 1.',eg:'You drew 2: 1 point and a ruby.'},
+     2:{price:{1:12},when:'end',short:'Trade them in for big prizes.',long:'Give up 1: a black, 1 point, 1 ruby. Give up 2: a green 1, a blue 2, 3 points, start up 1. Give up 3: a yellow 4, 6 points, 1 ruby, start up 2. One trade a round.',eg:'Trade 3: they leave your bag for good, but you gain 6 points and more.'},
+     3:{price:{1:10},when:'end',short:'Worth more the further along it is.',long:'Look at the coin number under each purple. 0 to 9: nothing. 10 to 19: 1 point. 20 to 29: 2 points. 30 or more: 3 points.',eg:'One on 12 and one on 21: 3 points.'},
+     4:{price:{1:11},when:'end',short:'Upgrade a chip in your pot.',long:'1 in your pot: turn a 1 into a 2. 2: turn a 2 into a 4. 3 or more: turn a 1 into a 4. Same colour. You may use a smaller upgrade.',eg:'3 purples: swap a red 1 for a red 4.'},
+     5:{price:{1:9},when:'end',short:'A bonus trip to the shop.',long:'Add up the point numbers under your purples. Spend that many coins on up to 2 chips of different colours, before the normal shop. In the last round, every 5 make a point instead.',eg:'Purples over 3 and 5 points: 8 coins to spend.'},
+     6:{price:{1:16},when:'end',short:'Points for the chip that follows it.',long:'Each purple gives points equal to the number on the next chip in your pot. Extra moves do not count.',eg:'Purple, then red 4: 4 points.'}},
+  t:{1:{price:{1:8},when:'draw',short:'Goes further when you are behind.',long:'Moves 1, plus 1 for each rat tail that helped you at the start of this round. It never moves more than 4.',eg:'2 rat tails this round: move 3.'},
+     2:{price:{1:10},when:'draw',short:'Copies your last coloured chip.',long:'It becomes a copy of the last chip in your pot that is not white, with the same number and power. Nothing to copy? It just moves 1.',eg:'Blue 2, white 1, then locoweed: it acts as a blue 2.'},
+     3:{price:{1:16},when:'draw',short:'Moves 1 for each colour in your pot.',long:'Count the different colours in your pot, with locoweed included and white left out. Move that many.',eg:'Pumpkin, red and blue in the pot: locoweed moves 4.'},
+     4:{price:{1:10},when:'draw',short:'Put a coloured chip back in your bag.',long:'Moves 1. Then you may put one other chip that is not white from your pot back in your bag, to draw again. You keep the distance.',eg:'Put your red 4 back and hope to draw it again.'},
+     5:{price:{1:12},when:'draw',short:'Moves as far as your whites add up to.',long:'Add up the white numbers in your pot and move that many. With no whites yet, it moves 1.',eg:'Whites at 6: locoweed moves 6.'}}
+};
+export const SET_NAMES = {1:'First Fair',2:'Second Helping',3:'High Hopes',4:'Grand Whizz',5:'Fifth Wonder',6:'Sixth Sense'};
+// Extra rules, all off unless chosen. Each key is a switch in the game's cfg.
+export const EXTRAS = {
+  big:{t:'Big Pumpkins',d:'A pumpkin worth 6 is on sale for 22 coins.'},
+  overflow:{t:'Overflow Bowl',d:'Pot full? Keep drawing. Extra chips go in a bowl, and half their total is added to your points.'}
+};
+// Original event deck. kind 'now' = before drawing, 'round' = all round.
+export const EVENTS = {
+  tailwind:{t:'Tailwind',kind:'round',d:'Your first chip moves 2 extra.'},
+  calm:{t:'Calm Fire',kind:'round',d:'Your white limit is 1 higher.'},
+  judges:{t:'Kind Judges',kind:'round',d:'Everyone who does not fizzle scores 2 extra points.'},
+  sale:{t:'Market Day',kind:'round',d:'Every chip costs 1 less.'},
+  queue:{t:'Big Basket',kind:'round',d:'You may buy 3 chips, all different colours.'},
+  dazzle:{t:'Double Dazzle',kind:'round',d:'The two furthest pots that did not fizzle roll the bonus die.'},
+  goggles:{t:'Safety Goggles',kind:'round',d:'Fizzle and choose shopping? You also keep half your points.'},
+  cushion:{t:'Soft Landing',kind:'round',d:'Your first white does not count towards a fizzle.'},
+  tidy:{t:'Tidy Brewers',kind:'round',d:'Stop with whites at 4 or less and gain a ruby.'},
+  rainbow:{t:'Rainbow Brew',kind:'round',d:'Have 4 or more colours in your pot, white included, for 3 points.'},
+  longpour:{t:'Long Pour',kind:'round',d:'Have 8 or more chips in your pot for 1 point and a ruby.'},
+  fog:{t:'Thick Fog',kind:'round',d:'Rival pots are hidden until everyone has finished.'},
+  sugar:{t:'Sugar Rush',kind:'round',d:'Every 4 moves 5.'},
+  crowd:{t:'Share the Joy',kind:'round',d:'After drawing, everyone except the furthest safe pot gains a pumpkin.'},
+  daredevil:{t:'Daredevils',kind:'round',d:'Stop with whites at 6 or 7 for 2 points.'},
+  pocket:{t:'Pocket Money',kind:'round',d:'You have 3 extra coins in the shop.'},
+  samples:{t:'Free Samples',kind:'now',d:'Choose 2 pumpkins or 1 ruby.',ask:['oranges','ruby']},
+  clean:{t:'Spring Clean',kind:'now',d:'You may pay 2 rubies to throw away a white 1 for good.',ask:['clean','no']},
+  dip:{t:'Lucky Dip',kind:'now',d:'Everyone gains a random green, blue or red 1.'},
+  headstart:{t:'Head Start',kind:'now',d:'Choose 3 extra spaces this round, or 1 ruby.',ask:['spaces','ruby']},
+  swap:{t:'Swap Stall',kind:'now',d:'You may swap a pumpkin for a blue 1 or red 1.',ask:['b1','r1','no']},
+  underdog:{t:'Underdog',kind:'now',d:'Whoever has the fewest points gains a ruby and a pumpkin.'},
+  refill:{t:'Top Up',kind:'now',d:'Refill your flask. Already full? Gain 1 point.'},
+  toast:{t:"Leader's Toast",kind:'now',d:'The leader gains 1 point. Everyone else gains a ruby.'}
+};
+export const TWISTS = {
+  rich:{t:'Rich Start',d:'Everyone starts with 3 rubies.'},
+  finale:{t:'Grand Finale',d:'Pot points count double in the last round.'},
+  hidden:{t:'Secret Pots',d:'Rival pots stay hidden until everyone has finished.'},
+  together:{t:'All Together',d:'Every round is drawn in step, like the last one.'}
+};
