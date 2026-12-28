@@ -1,0 +1,10 @@
+/* Installed on the home screen: the update button, and room for the phone's own clock and notch. */
+#fresh{position:fixed;z-index:9;left:50%;top:max(66px,calc(env(safe-area-inset-top) + 58px));transform:translateX(-50%);background:var(--near);color:var(--on);border:2px solid var(--gold);border-radius:14px;padding:8px 16px;min-height:44px;font-weight:700;font-size:15px;white-space:nowrap}
+#app:has(.netp)~#fresh{top:max(122px,calc(env(safe-area-inset-top) + 122px))}#app:has(.netp.act)~#fresh{top:max(138px,calc(env(safe-area-inset-top) + 138px))}
+#app:has(.dock)~#fresh{top:auto;bottom:calc(max(15px,env(safe-area-inset-bottom)) + 74px)}
+.bar{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+.page{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+/* iPhone draws its white clock over the page, so give it something dark enough behind it */
+.ios:before{content:"";position:fixed;z-index:8;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--near);pointer-events:none}.ios.pic:before{background:linear-gradient(rgba(10,28,24,.5),transparent)}
+@media(max-height:680px){.home h1{top:max(18px,calc(env(safe-area-inset-top) + 8px))}}
+@media(max-height:520px) and (min-width:540px){.home h1{top:max(10px,env(safe-area-inset-top))}}

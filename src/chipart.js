@@ -3,6 +3,12 @@
 // so a set switches with the data-chips attribute alone. Colours come from CSS variables too: --f symbol, --c chip colour, --ac accent.
 const star=(cx,cy,n,R,r,rot=-90,span=360)=>'M'+Array.from({length:n*2+(span<360?1:0)},(_,i)=>{const a=(rot+i*span/(n*2))*Math.PI/180,q=i%2?r:R;return(cx+q*Math.cos(a)).toFixed(1)+' '+(cy+q*Math.sin(a)).toFixed(1);}).join('L')+'z';
 const P=(d,c='')=>`<path ${c?`class="${c}" `:''}d="${d}"/>`,C=(x,y,r,c='')=>`<circle ${c?`class="${c}" `:''}cx="${x}" cy="${y}" r="${r}"/>`,E=(x,y,rx,ry,c='',rot=0)=>`<ellipse ${c?`class="${c}" `:''}cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"${rot?` transform="rotate(${rot} ${x} ${y})"`:''}/>`,U=(k,c='')=>`<use ${c?`class="${c}" `:''}href="#p-${k}"/>`;
+// A cut stone: outer corners, a flat table in the middle, and facets between, each shaded by the way it faces. dark = smoky table.
+const gem=(out,cx,cy,f,dark)=>{const n=out.length,tb=out.map(([x,y])=>[cx+(x-cx)*f,cy+(y-cy)*f]),pt=a=>'M'+a.map(q=>q.map(v=>+v.toFixed(1)).join(' ')).join('L')+'z',sh=(a,k)=>{const mx=(a[0][0]+a[1][0])/2-cx,my=(a[0][1]+a[1][1])/2-cy,l=Math.hypot(mx,my)||1,v=(-mx*.5-my*.87)/l*.5+k;return`<path fill="${v>0?'#fff':'#000'}" opacity="${Math.min(.62,Math.abs(v)).toFixed(2)}" d="${pt(a)}"/>`;};
+  return P(pt(out))+out.map((q,i)=>{const r=out[(i+1)%n],m=[(q[0]+r[0])/2,(q[1]+r[1])/2],a=tb[i],b=tb[(i+1)%n];return sh([q,m,a],.13)+sh([m,r,b],-.13)+sh([a,b,m],0);}).join('')+`<path class="${dark?'zq':'zt'}" d="${pt(tb)}"/>`;};
+const ring=(n,rx,ry,cx=24,cy=24,rot=0)=>Array.from({length:n},(_,i)=>{const a=(rot+i*360/n)*Math.PI/180;return[cx+rx*Math.sin(a),cy-ry*Math.cos(a)];});
+// Cut paper: a pale sheet, then its shadow, then the coloured cut-out on top
+const cut=(d,v='')=>P(d,'zp')+`<g transform="translate(.9 1.5)">${P(d,'zk')}</g>`+P(d,'zf')+(v?P(v,'zv'):'');
 const RIBS='M17.500 12.500Q9 28 16.500 43.500M30.500 12.500Q39 28 31.500 43.500';
 // Locoweed: a spire of blossoms on a stem, shared by the sets and dressed by each
 const SPIRE=`<g id="p-t">${C(24,7.5,5.5)}${C(17.5,16,7)}${C(30.5,16,7)}${C(13,27,8)}${C(35,27,8)}${C(24,26,9)}${P('M22.500 33h3v13.500h-3zM24 43c-6 2.500-11 .5-13.500-4 6-2 11 0 13.500 4zm0 0c6 2.500 11 .5 13.500-4-6-2-11 0-13.500 4z')}</g>`;
@@ -34,15 +40,37 @@ export const SETS={
     t:U('t')},
   // Night glow: sky and weather drawn in light
   night:{
-    w:P('M30.500 2L9 27h12l-5 19 23-27H26.500z','zn'),
-    o:U('o','zn')+P(RIBS,'zo'),
-    g:C(21,28,13,'zn')+P('M30 17.500L45 3M35 25l11-9M22.500 12L33 2','zo'),
-    b:P('M12.500 31a8.500 8.500 0 0 1 .5-17 11.500 11.500 0 0 1 22-2 9.500 9.500 0 0 1 1 19z','zn')+P('M14 37l-2 6.500M24.500 37l-2 6.500M35 37l-2 6.500','zo'),
-    r:C(24,24,12.5,'zn')+E(24,24,23,6.5,'zo',-20),
-    y:C(24,24,12,'zn')+P('M24 2v5M24 41v5M2 24h5M41 24h5M8.500 8.500L12 12M36 36l3.500 3.500M39.500 8.500L36 12M12 36l-3.500 3.500','zo'),
-    p:P('M28 3.500A20.500 20.500 0 1 0 44.500 30 16.500 16.500 0 0 1 28 3.500z','zn')+P(star(38.5,12,4,6,2)),
-    k:P('M8 14L25 4l15 12 2 20-19 8L6 33z','zo')+C(8,14,3)+C(25,4,2.4)+C(40,16,3.2)+C(42,36,2.4)+C(23,44,3)+C(6,33,2.2),
-    t:U('t','zn')},
+    w:P('M33 0L4 28.500h12L12 48l32-30H31.500z'),
+    o:U('o')+P(RIBS,'zr'),
+    g:C(19,29,16)+P('M27 11L36 2M33.500 17L45.500 5M37.500 24L46 15.500','zo'),
+    b:P('M13 33a10.500 10.500 0 0 1-1.500-20.800A13.500 13.500 0 0 1 36.500 11.500 11 11 0 0 1 36 33z')+P('M13 38.500l-2 6M24 38.500l-2 6M35 38.500l-2 6','zo'),
+    r:C(24,24,15)+P('M9.500 31C2 36 .5 40 3.500 41.500 9 44 27 36 37 26c8-8 10.500-15 7-18-2.500-1.500-7 0-11.500 3','zo'),
+    y:C(24,24,14.5)+P('M24 1.500v4M24 42.500v4M1.500 24h4M42.500 24h4M8 8l3 3M37 37l3 3M40 8l-3 3M11 37l-3 3','zo'),
+    p:P('M27 4.500A21 21 0 1 0 45 28 13.500 13.500 0 0 1 27 4.500z')+P(star(38.5,11.5,4,8,2.6)),
+    k:P('M9 14L25 5l15 11 1 20-18 7L7 33z')+[[9,14],[25,5],[40,16],[41,36],[23,43],[7,33]].map(q=>C(...q,4.2)).join(''),
+    t:U('t')},
+  // Gems: every colour its own cut, set in a stone of the same colour
+  gems:{
+    w:gem([[8,14],[15,23],[18,46],[5,42],[2,27]],10,31,.3,1)+gem([[41,13],[46,26],[43,42],[30,46],[33,22]],38,31,.3,1)+gem([[24,0],[34,12],[35,39],[29,47],[19,47],[13,39],[14,12]],24,28,.6,1),
+    o:P('M20 11l1-8 6-2.500 2.500 3-1.500 7.500z')+P('M20 11l1-8 6-2.500-2 10.500z','zk')+gem([[24,12],[33,8.5],[42,14],[46.5,26],[42,39],[33,46],[24,44],[15,46],[6,39],[1.5,26],[6,14],[15,8.5]],24,27.5,.62),
+    g:gem([[14,1.5],[34,1.5],[42,9.5],[42,38.5],[34,46.500],[14,46.500],[6,38.5],[6,9.5]],24,24,.62),
+    b:gem([[24,0],[32,11],[39.5,22],[41,32],[35.5,42],[24,47],[12.5,42],[7,32],[8.5,22],[16,11]],24,29,.72),
+    r:gem([[5,4],[24,2],[43,4],[47,10],[37,30],[27,46],[21,46],[11,30],[1,10]],24,18,.68),
+    y:gem(ring(12,22.5,22.5),24,24,.63),
+    p:gem([[24,-1],[34,9],[39.5,24],[34,39],[24,49],[14,39],[8.5,24],[14,9]],24,24,.7),
+    k:gem([[24,0],[48,24],[24,48],[0,24]],24,24,.62,1),
+    t:gem([0,1,2,3,4].flatMap(i=>[[-22,20.5],[0,24],[22,20.5],[36,14.5]].map(([a,r])=>{const t=(a+i*72)*Math.PI/180;return[24+r*Math.sin(t),25-r*Math.cos(t)];})),24,25,.66)},
+  // Cut paper: autumn leaves in layers, inside a cut frame
+  paper:{
+    w:cut(star(24,24,15,24,14.5)),
+    o:U('o','zp')+`<g transform="translate(.9 1.5)">${U('o','zk')}</g>`+U('o','zf')+P(RIBS,'zv'),
+    g:cut('M24 2.500c4 0 6 3.500 5 7.500 4-2 8 1 6 6 5-1 8 4 4 9 5 1 5 8-1 10 2 4-3 8-8 6-2 2-4 2-4.500 1V47h-3v-4.500c-.5 1-2.500 1-4.500-1-5 2-10-2-8-6-6-2-6-9-1-10-4-5-1-10 4-9-2-5 2-8 6-6-1-4 1-7.500 5-7.500z'),
+    b:cut('M22.300 47.500V39.500C10 37 1 25 1 11.500 7 6 13.500 3.500 22 5l2 4 2-4c8.500-1.500 15 1 21 6.500 0 13.500-9 25.500-21.300 28v8z'),
+    r:cut('M24 1.500l4.500 8 5-2.500-.5 9.500 9.500-4-2.500 9.500 6.500 3.500-9.500 6.500 1.500 6-12.700-1.500-.3 10.500h-3l-.3-10.500L10 38l1.500-6L2 25.500 8.500 22 6 12.500l9.500 4L15 7l5 2.500z'),
+    y:cut('M24 2.500c4 6 18 11 18 23.500 0 10-8 15-16.500 15V47h-3v-6C14 41 6 36 6 26 6 13.500 20 8.500 24 2.500z','M24 12v24'),
+    p:cut('M8 41.500C-1 21 16 5 42.500 5.500 44 31 27 49 8 41.500zM8 37.500l3 3-7 7-3-3z','M10 38.500L37 11.500'),
+    k:cut('M7 15c0-6 8-9.500 17-9.500s17 3.500 17 9.500c0 2-1.500 3-3.500 3h-27C8.500 18 7 17 7 15zM22.500 1.500h3V7h-3zM8 20.500h32C40 33 33 43 24 47.500 15 43 8 33 8 20.500z','M13 11.500l5 5M20 8l6 8.500M28 7.500l6 8'),
+    t:U('t','zp')+`<g transform="translate(.9 1.5)">${U('t','zk')}</g>`+U('t','zf')},
 };
 export const ORDER=Object.keys(SETS);
 export const CHIPSYMS=SPIRE+'wogbrypkt'.split('').map(k=>`<symbol id="i-${k}" viewBox="0 0 48 48">${ORDER.map((s,i)=>`<g class="v${i}">${SETS[s][k]}</g>`).join('')}</symbol>`).join('\n');

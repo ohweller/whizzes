@@ -11,7 +11,8 @@ import {HOWTO,RULES,fill} from './rules.js';
 import {tipsUI} from './tips.js';
 import {COLORS,cleanTag,makeLook,wear} from './badge.js';
 import {cleanName} from './room.js';
-export const VERSION='0.9.10';
+import {fresh} from './fresh.js';
+export const VERSION='0.9.11';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -116,10 +117,10 @@ function drawView(){const busy=held(),g=S.g,m=me(),hide=E.potsHidden(g)&&g.playe
   const pay=`${coin(T.coins)}${star(T.pts)}${T.ruby?gem(1):''}`;
   return`<div class="play"><div class="scene">${map()}
   ${barHTML(g,m)}
-  ${waitMe?`<div class="wait">Everyone is waiting for you</div>`:''}</div>
+  ${waitMe?`<div class="wait">Everyone is blaming you</div>`:''}</div>
   <div class="panel">${evHTML(g)}<div class="rivals n${g.players.length-1}">${others(g).map(p=>rival(g,p,hide)).join('')}</div>
   ${fuseHTML(g,m,note)}${C.strip()}${sideHTML(g,m)}${potHTML(g,m)}
-  <div class="cta">${out||m.ready?`<div class="hold"><span>${m.ready?'Waiting for the others to choose':m.boom?'Watching the others':'Safe. Watching the others'}</span>${m.ready||m.boom?'':`<span class="pay">${pay}</span>`}</div>`:`<button class="btn stop" data-a="stop" ${busy?'aria-disabled="true"':''}><b>Stop</b><span class="pay">${pay}</span></button><button class="btn go" data-a="draw" ${!m.bag.length?'disabled':busy?'aria-disabled="true"':''}><b>Draw</b></button>`}</div>
+  <div class="cta">${out||m.ready?`<div class="hold">${blameLine(m)}${m.ready||m.boom?'':`<span class="pay">${pay}</span>`}</div>`:`<button class="btn stop" data-a="stop" ${busy?'aria-disabled="true"':''}><b>Stop</b><span class="pay">${pay}</span></button><button class="btn go" data-a="draw" ${!m.bag.length?'disabled':busy?'aria-disabled="true"':''}><b>Draw</b></button>`}</div>
   <div class="tools">${seeBag(m)}${ff?t('flask',ic('flask'),'Undo white','fl'):t('flaskinfo',ic('flask'),m.flask?'Flask':'Empty',m.flask?'':'off')}${t('shake',SHAKE,'Shake','',out||m.ready||busy||m.bag.length<2?'disabled':'')}${t('guide',ic('book'),'Rules')}</div>
   ${S.anim?animView():''}</div></div>`;}
 // The drawn chip shows in the panel, never over the road, so you can watch your pin hop.
@@ -156,6 +157,7 @@ function sheets(){const s=S.sheet;if(!s)return'';const g=S.g;
     case'flask':return sheet('Your flask',`<p class="lead">${me().flask?'Full. Right after you draw a white that does not fizzle you, tap it to put that white back.':'Empty. Refill it for 2 rubies after shopping.'}</p>`);
     case'bot':return F.botSheet(s);
     case'coach':return C.sheet(s);
+    case'clash':return sheet('Time to refresh',`<p class="lead">${s.newer?'This room has a newer version of the game. Refresh to get it, and you go straight back to the room.':'This room is on an older version of the game. Ask the others to refresh, then try again.'}</p>`,{foot:btn('freshen',s.newer?'Refresh now':'Try again','go')});
     case'msg':return sheet(esc(s.t),`<p class="lead">${esc(s.d)}</p>`,{foot:btn('close','OK','go')});
     case'pl':{const p=g.players[s.i];return sheet(esc(p.name),playerStats(g,p),{key:'pl'+s.i,c:'tall',foot:btn(g.phase==='over'&&S.res>=g.round?'close':'menu','Back','dark')});}
     case'menu':return sheet('Scores',`${S.net?F.strip():''}${board(g,1)}${roundTable(g)}${g.hist.length?`<h3>Points by round</h3>${graph(g)}`:''}${g.cfg.tubes?`<h3>Your tubes</h3>${tubesView(me())}`:''}<div class="mbtn">${btn('guide','Chip guide')}${btn('how','How to play')}${btn('settings','Settings')}${btn('home',S.net?'Leave room':'Leave game')}</div>${C.menu()}${S.net?F.menu():''}<p class="note">Your game is saved on ${S.net?'every phone':'this phone'} after every move.</p>`,{c:'tall'});
@@ -226,7 +228,11 @@ function buyRows(k){const g=S.g,m=me(),left=m.coins-S.cart.reduce((a,c)=>a+E.pri
 // Who everyone is waiting for, by name, with a clock.
 const EXCUSE=['is counting coins','is reading every label','is haggling','went back for one more look','is asking about refunds','lost the shopping list','is sniffing the pumpkins','is blaming the line'],WT={k:'',t:0};
 const waitSecs=()=>Math.max(0,Math.floor((Date.now()-WT.t)/1000)),clock=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`,excuse=()=>EXCUSE[(Math.floor(waitSecs()/7)+S.g.round)%EXCUSE.length];
-function waitView(doing){const g=S.g,k=g.gid+g.round+g.phase;if(WT.k!==k){WT.k=k;WT.t=Date.now();}
+const startClock=()=>{const g=S.g,k=g.gid+g.round+g.phase;if(WT.k!==k){WT.k=k;WT.t=Date.now();}};
+const names=L=>L.length<3?L.join(' and '):L.length+' slowpokes';
+function blameLine(m){startClock();const g=S.g,L=E.waitingOn(g).filter(i=>i!==mi()).map(i=>g.players[i]),ask=L.length&&L.every(p=>p.asks.length);
+  return`<span class="blame">${L.length?`<span>Blame ${esc(names(L.map(p=>p.name)))}</span> <i class="wclock">${clock(waitSecs())}</i>`:'<span>Nearly there</span>'}</span><small>${m.boom?'You fizzled.':m.ready?'You are ready.':'You are safe.'}${L.length?` ${L.length>1?'They are':esc(L[0].name)+' is'} still ${ask||g.phase!=='draw'?'choosing':'drawing'}`:''}</small>`;}
+function waitView(doing){const g=S.g;startClock();
   const w=E.waitingOn(g).filter(i=>i!==mi()),late=g.players.filter(p=>w.includes(p.id)),done=g.players.filter(p=>!w.includes(p.id)),row=(p,x)=>`<li class="${x?'late':''}">${dot(p)}<b>${p.id===mi()?'You':esc(p.name)}</b><span>${x?esc(S.net&&F.label(p.id)||doing):'Done'}</span></li>`;
   return`<div class="page waitp"><h1 class="disp">${late.length===1?`Blame ${esc(late[0].name)}`:late.length?'Who is holding us up?':'Nearly there'}</h1>${late.length===1&&doing==='Still shopping'?`<p class="lead"><span>${esc(late[0].name)}</span> <span class="wx">${excuse()}</span></p>`:''}<div class="wclock" aria-hidden="true">${clock(waitSecs())}</div><ol>${late.map(p=>row(p,1)).join('')}${done.map(p=>row(p,0)).join('')}</ol></div>`;}
 setInterval(()=>{const c=document.querySelector('.wclock');if(!c||!S.g)return;c.textContent=clock(waitSecs());const x=document.querySelector('.wx');if(x)x.textContent=excuse();},1000);
@@ -289,13 +295,13 @@ function patch(a,b){if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||(a.node
   for(const x of[...a.attributes])if(!b.hasAttribute(x.name))a.removeAttribute(x.name);for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);
   const A=[...a.childNodes],B=[...b.childNodes];for(let i=0;i<Math.max(A.length,B.length);i++){if(!B[i])A[i].remove();else if(!A[i])a.append(B[i]);else patch(A[i],B[i]);}}
 let was='',lastScreen='',lastView='',viewAt=0,opener='';
-function render(){wearLook(set);const v={friends:F.joinView,room:F.lobbyView,home:homeView,setup:setupView,tips:C.view,how:howView,rules:rulesView,game:gameView}[S.screen]();const h=S.screen==='game'?v:v+sheets();if(h===was){dress();return;}was=h;const t=document.createElement('div');t.id='app';t.innerHTML=h;const key=S.screen+(S.screen==='game'?S.g.phase:''),sh=t.querySelector('.sheet')?.dataset.k||'',view=key+'|'+sh,had=lastView.split('|')[1];
+function render(){wearLook(set);const v={friends:F.joinView,room:F.lobbyView,home:homeView,setup:setupView,tips:C.view,how:howView,rules:rulesView,game:gameView}[S.screen]();const h=S.screen==='game'?v:v+sheets();if(h===was){dress();N.look();return;}was=h;const t=document.createElement('div');t.id='app';t.innerHTML=h;const key=S.screen+(S.screen==='game'?S.g.phase:''),sh=t.querySelector('.sheet')?.dataset.k||'',view=key+'|'+sh,had=lastView.split('|')[1];
   if(sh)for(const e of t.children)if(!e.matches('.veil,.sheet'))e.inert=true;
   if(view!==lastView&&sh&&!had)opener=document.activeElement?.closest?.('[data-a]')?.dataset.a||opener;
   patch($('#app'),t);dress();was=h;if(key!==lastScreen){lastScreen=key;scrollTo(0,0);}
   if(view!==lastView){const first=!lastView;lastView=view;viewAt=performance.now();const f=x=>x?.focus({preventScroll:true});
     if(sh)f($('.sheet'));else if(!first&&(document.activeElement===document.body||!document.activeElement))f(opener&&document.querySelector(`[data-a="${CSS.escape(opener)}"]`)||$('[data-a=draw]'));}
-  fxSync(S,set,S.g&&me(),S.g&&resNeed());}
+  fxSync(S,set,S.g&&me(),S.g&&resNeed());N.look();}
 /* play */
 const REV=(g,p,c,before)=>{const at=p.pos-before;if(g.phase==='over')p={...p,pot:p.lastPot};if(p.boom)return['Fizzled',overBy(g,p)];if(c[0]==='r'&&p.aside.includes(c)&&E.book(g,'r')===2)return['Saved','Use it after you stop'];const v=E.book(g,'b'),hit=c[0]==='b'&&(v===3||v===4)&&TRACK[p.pos]?.ruby;if(hit)return[`+${at}`,v===3?`Blue sits on ruby space ${p.pos}: 1 ruby`:`Blue sits on ruby space ${p.pos}: ${plural(+c[1],'point')}`];return[`+${at}`,c[0]==='w'?`Whites ${E.heat(g,p)} of ${E.limit(g,p)}`:`${COLOURS[c[0]].colour} ${c[1]}`];};
 let animT=0,wasWaiting=false;
@@ -343,7 +349,9 @@ const ACT={
 // A second tap meant for the last screen must not press whatever has just appeared under the finger.
 const GUARD=new Set(['rebag','draw','stop','flask','shake','ans','begin','seen','buy','gems','again','homeover']);
 // Friends rooms: every change from any phone comes through here, including the answer to my own move.
-const F=friends({solo:i=>({name:rname(i),set(n,lv){cfg.names={...cfg.names,[i]:n};cfg.rivals[i]=lv;keep();},taken:n=>[set.name,...[0,1,2].filter(j=>j!==i).map(rname)].includes(n)}),sheet,store,esc,btn,ic,set,cfg:gameCfg,toast,render:()=>render(),VERSION,S,waitingOn:E.waitingOn,face,iconRow,look:myLook,unstick:()=>F0(),
+// The newest version, and playing offline. In a room the host is asked to refresh first; the others then follow.
+const N=fresh({atHome:()=>S.screen==='home'&&!S.sheet&&!F.room,may:()=>!F.room||F.room.isHost,playing:()=>S.screen==='game'||!!F.room,save:()=>{if(S.g)save();},render:()=>render()});
+const F=friends({fresh:N,solo:i=>({name:rname(i),set(n,lv){cfg.names={...cfg.names,[i]:n};cfg.rivals[i]=lv;keep();},taken:n=>[set.name,...[0,1,2].filter(j=>j!==i).map(rname)].includes(n)}),sheet,store,esc,btn,ic,set,cfg:gameCfg,toast,render:()=>render(),VERSION,S,waitingOn:E.waitingOn,face,iconRow,look:myLook,unstick:()=>F0(),
   nudge:ago=>{if(S.net&&busy&&S.anim?.k==='shake'&&!F.pend&&ago>1500)F0();},
   onQuit(){clearTimeout(animT);busy=false;Object.assign(S,{net:false,g:null,anim:null,sheet:null,screen:'home'});cam=camTo=null;document.title=TITLE;},
   onGame(room){const X=room.X;
@@ -362,8 +370,8 @@ export function boot(){document.body.insertAdjacentHTML('afterbegin',DEFS+'<div 
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet){S.sheet=null;render();}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(S.g)save();}else{document.title=TITLE;loop();}});
   window.__whizz={S:()=>S,E,F};
-  F.boot();if(S.screen==='room'||S.screen==='friends'){render();return;}
+  N.boot();const stay=N.stay();F.boot();if(S.screen==='room'||S.screen==='friends'){render();return;}
   const s=saved(),raw=store.get('save',null);if(!s&&raw?.g&&!(raw.g.v>1)&&!goodGame(raw.g))store.del('save');
-  if(s&&s.g.phase!=='over')ACT.resume();
+  if(s&&s.g.phase!=='over'&&!stay)ACT.resume();
   try{render();loop();}catch(e){clearTimeout(timer);store.del('save');Object.assign(S,{screen:'home',g:null,sheet:null});render();}
   if(raw&&!S.g&&!saved()&&!(Date.now()-raw.t>=864e5))toast(raw.g?.v>1?'Your saved game needs a newer version. Please refresh.':'Your saved game was damaged and could not be opened.');}

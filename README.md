@@ -14,3 +14,9 @@ Every computer player is a block of plain data in `src/botbook.js`; `src/bots.js
 - `npm run winrates -- easy medium:combo medium` plays each named bot against a table of the last one and prints its win rate. Add `--sets 5,6`, `--players 2,3`, `--events 1` or `--games 5000`.
 - Shopping values live in `src/buyvalues.js` and come from simulation. `npm test` checks that every block is complete.
 - Bots see only what everyone at the table can see: never the order of a bag.
+
+## Offline and updates
+
+- The root needs `index.html`, `sw.js`, `manifest.webmanifest`, `icon-180.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `.nojekyll`.
+- Every build has its own number in the page. `src/fresh.js` compares it with the live page and refreshes or offers to. `sw.js` keeps the offline copy and does not change between builds.
+- `python3 tools/make-icons.py` redraws the icons. `python3 test/offline.py` checks installing, offline play and updates.
