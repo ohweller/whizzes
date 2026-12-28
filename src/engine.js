@@ -280,9 +280,13 @@ function endRound(g){
 const no=err=>({ok:false,err});
 const count=(p,k,n=1)=>{if(p.tally)p.tally[k]+=n;};
 export function act(g,i,a){const r=act1(g,i,a);if(r.ok){g.players[i].n++;if(a.t==='flask'||a.t==='shake')count(g.players[i],a.t==='flask'?'flask':'shakes');}return r;}
+// The bonus die is settled with the scores. This only marks that its owner has tapped it, so every phone shows the roll together.
+export const dieRound=g=>['shop','gems','over'].includes(g.phase)?g.round:g.round-1;
+function rollShown(g,p){const r=dieRound(g),rep=r===g.round&&g.phase!=='over'?p.rep:p.lastRep||[];if(p.rolled===r||!rep.some(x=>x.k==='die'))return no('Nothing to roll');p.rolled=r;g.n++;return{ok:true};}
 function act1(g,i,a){
   const p=g.players[i];if(!p)return no('No such player');if(!a||typeof a!=='object')return no('Unknown');
   if(a.t==='answer'){const r=answer(g,p,a);if(!r.ok)return r;g.n++;flow(g);return r;}
+  if(a.t==='roll')return rollShown(g,p);
   if(p.asks.length)return no('Answer first');
   if(g.phase==='draw'){
     if(p.st!=='draw')return no('You have finished');

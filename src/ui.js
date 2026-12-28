@@ -4,7 +4,7 @@ import {TRACK,MAX_POS,SUPPLY,supplyFor,BOOKS,COLOURS,VARIED,EVENTS,TWISTS,TUBES,
 import {decide,LEVELS,DEFAULT} from './bots.js';
 import {friends} from './friends.js';
 import {DEFS} from './icons.js';
-import {land,front,cabin,pot,homeArt,overArt,bagTop,scenery,placeName,tapPlace} from './scene.js';
+import {land,front,cabinArt,homeArt,overArt,bagTop,scenery,placeName,tapPlace} from './scene.js';
 import {fx} from './fx.js';
 import {fxSync,fxDraw,stillFx,quickFx,quietNote} from './fxfacts.js';
 import {HOWTO,RULES,fill} from './rules.js';
@@ -12,7 +12,7 @@ import {tipsUI} from './tips.js';
 import {COLORS,cleanTag,makeLook,wear} from './badge.js';
 import {cleanName} from './room.js';
 import {fresh} from './fresh.js';
-export const VERSION='0.9.12';
+export const VERSION='0.9.13';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna','Bram'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -70,19 +70,19 @@ const ribbon=(a,b,ws)=>{const n=Math.max(1,Math.ceil((b-a)*3)),P=Array.from({len
   return ws.map(([w,v])=>{const side=k=>P.map((p,i)=>`${(p[0]+k*N[i][0]*w*p[2]/2).toFixed(1)} ${(p[1]+k*N[i][1]*w*p[2]/2).toFixed(1)}`);return`<path d="M${side(1).join('L')}L${side(-1).reverse().join('L')}z" style="fill:var(${v})"/>`;}).join('');};
 let cam=null,camTo=null,hop=0,raf=0;
 // A stone shows its space number. Far stones are too small to read, so they show only a ruby.
-function stone(i,u,x,y,k,ruby){const near=k>.66;return['s'+i,`stone ${Math.abs(u)<.5?'now':u<0?'past':ruby?'ruby':''}`,at3(x,y,k),`<ellipse cy="3" rx="25" ry="16.500" class="ss"/><ellipse rx="25" ry="16.500" class="sf"/>${near?`<text y="7">${i}</text>`:''}${ruby?`<use href="#s-ruby" x="${near?13:-8}" y="${near?-24:-9}" width="${near?17:16}" height="${near?17:16}"/>`:''}`];}
+function stone(i,u,x,y,k,ruby){const near=k>.66;return['s'+i,`stone ${Math.abs(u)<.5?'now':u<0?'past':ruby?'ruby':''}`,at3(x,y,k),`<ellipse cy="3" rx="25" ry="16.500" class="ss"/><ellipse rx="25" ry="16.500" class="sf"/>${near?`<text y="7" ${ruby?`x="${i>9?-8:-7}"`:''}>${i}</text>`:''}${ruby?`<use href="#s-ruby" x="${near?(i>9?4:2):-8}" y="${near?-7:-9}" width="${near?15:16}" height="${near?15:16}"/>`:''}`];}
 // Moose tracks between the stones, stepping left and right along the road.
 const HOOF='M-1 -6C-5 -5 -6 1 -4.500 5C-3 7 -1 6 -.8 4zM1 -6C5 -5 6 1 4.500 5C3 7 1 6 .8 4z';
 function track(i,u){const[x,y,k]=slot(u),b=slot(u+.05),a=slot(u-.05),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,t=Math.atan2(dy,dx)*180/Math.PI+90,side=i%2?1:-1;
   return['h'+i,'hoof',`translate(${(x-dy/l*side*8*k).toFixed(1)} ${(y+dx/l*side*8*k).toFixed(1)}) scale(${(k*1.05).toFixed(2)} ${(k*.8).toFixed(2)}) rotate(${t.toFixed(0)})`,`<path d="${HOOF}"/>`];}
 function roadList(){const g=S.g;if(!g)return[];const m=me(),home=E.base(m),hide=E.potsHidden(g)&&g.players.some(p=>p.st==='draw'),end=54-cam,top=Math.min(end,14.9),at=Math.round(cam);
   const o=[['way','','',ribbon(-1.9,top,[[60,'--edge'],[55,'--road']])]];const cs=slot(Math.min(end,14.9)),ck=Math.max(.6,Math.min(1.7,cs[2]*1.75));
-  o.push(['cabin','',at3(cs[0],cs[1]+2-ck*3,ck),cabin],...scenery(cam,camTo===cam?at:null));
-  const pu=Math.min(53-cam,14),ps=slot(pu),pk=Math.max(ck*.42,ps[2]*1.12),far=Math.max(0,1-ps[2]*2.2);o.push(['pot','',at3(ps[0]-26*ck*far,ps[1]+4*pk+3*far,pk),pot(m.bowl||[],camTo===TOP)]);
+  // Over the last few spaces the cabin grows until its fireplace, and the pot in it, fill the view.
+  const w=(t=>t*t*(3-2*t))(Math.max(0,Math.min(1,(cam-47.5)/4))),mix=(p,q)=>p+(q-p)*w;o.push(['cabin','',at3(mix(cs[0],214),mix(cs[1]+2-ck*3,258),mix(ck,2.55)),cabinArt(m.bowl||[],camTo===TOP)],...scenery(cam,camTo===cam?at:null));
   for(let i=Math.min(52,Math.floor(cam+14));i>=Math.max(0,Math.ceil(cam-1.6));i--){const u=i-cam,[x,y,k]=slot(u),T=TRACK[i];
     if(k>.4&&i<53)o.push(track(i,u+.5));o.push(stone(i,u,x,y,k,T.ruby));if(i===home&&u<-.4)o.push(['flag','sflag',at3(x+4*k,y-8*k,k),`<path d="M0 0V-34"/><path d="M0 -34H22L16 -27L22 -20H0z" class="ff"/>`]);}
   const seen={},W=worn();if(!hide)for(const p of others(g).sort((a,b)=>E.score(b)-E.score(a))){const q=E.score(p),u=q-cam;if(u<-1.3||u>13)continue;const[x,y,k]=slot(u),n=seen[q]=(seen[q]??-1)+1;o.push(pin(p.id,x+(q===53&&camTo===TOP?62+n*15:n*15+(q===at?-20:-9))*k,y-9*k,p.boom?'#6B7280':COLORS[W[p.id].c][1],W[p.id].t,13,Math.max(.98,k)));}
-  const fin=camTo===TOP?Math.min(1,Math.max(0,(cam-49)/2.5)):0,[x,y]=slot(fin*1.5);o.push(pin('me',x-fin*70,y-10-hop+fin*8,COLORS[W[mi()].c][1],W[mi()].t,15,1,1),...placeName());return o;}
+  const fin=camTo===TOP?Math.min(1,Math.max(0,(cam-49)/2.5)):0,[x,y]=slot(fin*1.5);o.push(pin('me',x-fin*62,y-10-hop+fin*4,COLORS[W[mi()].c][1],W[mi()].t,15,1,1),...placeName());return o;}
 // The view glides along the road, hopping one space at a time.
 const still=()=>stillFx(set),quick=()=>quickFx(set);
 const TOP=51.5; // at the finish the camera stops short, so the whole pot shows
@@ -98,7 +98,7 @@ function drawRoad(){const r=$('#road');if(!r)return;
     if(e.h!==h){e.h=h;e.innerHTML=h;}set(e,'tf',t);set(e,'cl',c);if(e===at)at=at.nextElementSibling;else r.insertBefore(e,at);}
   for(const e of old.values())e.remove();}
 const dress=()=>{for(const e of document.querySelectorAll('[data-still]:empty'))if(STILL[e.dataset.still])e.innerHTML=STILL[e.dataset.still];drawRoad();};
-const trip=()=>{const q=E.score(me());return`<button class="trip" data-a="track" aria-label="See the whole road. You are at space ${q} of 53">${q===53?'The big pot':`Space ${q}`}<i class="bar2"><b style="width:${q/53*100}%"></b></i></button>`;};
+const trip=()=>{const q=E.score(me());return`<button class="trip" data-a="track" aria-label="See what is ahead. You are at space ${q} of 53">${q===53?'The big pot':`Space ${q}`}<i class="bar2"><b style="width:${q/53*100}%"></b></i></button>`;};
 /* draw screen */
 const PSTATE=p=>p.boom?['fizz','Fizzled']:p.st==='draw'?(p.ready?['ready','Ready']:['draw','Drawing']):['stop','Stopped'];
 function rival(g,p,hide){let[k,t]=PSTATE(p);const lb=S.net&&k==='draw'&&F.label(p.id);if(lb){k='gone';t=lb;}const L=E.limit(g,p),h=E.heat(g,p);
@@ -166,7 +166,7 @@ function sheets(){const s=S.sheet;if(!s)return'';const g=S.g;
     case'bag':return sheet('In your bag',sackHTML(me().bag),{key:'bag',c:'bagsheet'});
     case'rival':{const p=g.players[s.i],hide=E.potsHidden(g)&&g.players.some(x=>x.st==='draw');return sheet(esc(p.name),`<div class="facts">${star(p.pts)}${gem(p.rubies)}<span>Flask ${p.flask?'full':'empty'}</span><span>Start ${p.start}</span></div>${hide&&p.id!==mi()?'<p>Pots are hidden until everyone has finished.</p>':`<h3>Pot: space ${E.score(p)}, whites ${E.heat(g,p)} of ${E.limit(g,p)}</h3><div class="wrap">${p.pot.map(x=>potChip(x,38)).join('')||'Empty so far.'}</div>${p.bowl?.length?`<h3>In the big pot: ${plural(E.bowlPts(p),'point')}</h3><div class="wrap">${p.bowl.map(c=>chip(c,38)).join('')}</div>`:''}${p.hold?.length?`<h3>Held for later</h3><div class="wrap">${p.hold.map(c=>chip(c,38)).join('')}</div>`:''}<h3>All ${p.id===mi()?'your':'their'} chips</h3>${countRow(allChips(p))}`}${g.cfg.tubes?`<h3>Tubes</h3>${tubesView(p)}`:''}`);}
     case'event':{const e=EVENTS[g.event];return sheet(e.t,`<p class="lead">${e.d}</p>`);}
-    case'track':return sheet('The road to the cabin',`<p class="lead">Your score is the space after your last chip.</p><div class="trk">${TRACK.map((t,i)=>`<span class="${i===E.score(me())?'me':''} ${t.ruby?'gem':''}"><b>${i}</b>${coin(t.coins)}${star(t.pts)}${t.ruby?ic('ruby'):''}</span>`).join('')}</div>`,{c:'tall'});
+    case'track':{const at=E.score(me()),hide=E.potsHidden(g)&&g.players.some(p=>p.st==='draw'),to=Math.min(53,Math.max(at,43)===at?53:at+9),from=Math.max(0,Math.min(at,to-9));return sheet("What's ahead",`<ol class="ahead">${Array.from({length:to-from+1},(_,k)=>from+k).map(n=>{const t=TRACK[n],P=g.players.filter(p=>E.score(p)===n&&(p.id===mi()||!hide));return`<li class="${n===at?'me':n<at?'past':''}"><b>${n===53?'Big pot':n}</b><span class="awho">${P.map(dot).join('')}${n===at?'<em>You</em>':''}</span>${t.ruby?ic('ruby'):'<i></i>'}<span class="st">${ic('coin')}${t.coins}</span><span class="st">${ic('star')}${t.pts}</span></li>`;}).join('')}</ol>`,{c:'mid'});}
     case'flask':return sheet('Your flask',`<p class="lead">${me().flask?'Full. Right after you draw a white that does not fizzle you, tap it to put that white back.':'Empty. Refill it for 2 rubies after shopping.'}</p>`);
     case'bot':return F.botSheet(s);
     case'coach':return C.sheet(s);
@@ -248,13 +248,17 @@ const repPts=e=>e.k==='die'?({pt1:1,pt2:2}[e.f]||0):e.k==='tube'?TUBES[e.n].pts|
 function steps(r){const g=S.g,live=r===g.round&&g.phase!=='over',P=g.players.map(p=>{const rep=(live?p.rep:p.lastRep)||[];return{p,rep,boom:live?p.boom:p.lastBoom,s:live?E.score(p):p.lastScore,pot:(live?p.pot:p.lastPot)||[],run:roundSum(g,p,r,live).tot-sumOf(rep.map(repPts))};});
   return STEPS.map(([k,t])=>{const rows=P.map(x=>({...x,got:x.rep.filter(e=>(SKIND[e.k]||e.k)===k),ch:SCOL[k]?x.pot.filter(c=>c.c[0]===SCOL[k]).map(c=>c.c):[]}));for(const y of rows){const o=P.find(x=>x.p===y.p);o.run+=sumOf(y.got.map(repPts));y.run=o.run;}return{k,t,rows};}).filter(x=>x.rows.some(y=>y.got.length));}
 const who=x=>x.p.id===mi(),whoHTML=x=>`<div class="dwho">${dot(x.p)}<b>${who(x)?'You':esc(x.p.name)}</b></div>`;
-function dieHTML(R){return`<p class="dwhy">${R.length>1?'A tie for furthest without a fizzle. Each rolls.':'Furthest without a fizzle rolls.'}</p><div class="dice n${R.length}">${R.map((x,i)=>{const f=x.got[0].f,[a,b]=DTURN[f].split(',');return`<div class="dcol">${whoHTML(x)}<div class="dbox"><div class="cube" style="--rx:${a};--ry:${b};--i:${i}">${DF.map((q,j)=>`<i class="f${j}">${DFI[q]()}</i>`).join('')}</div></div><p class="dgot" style="--i:${i}" role="status">${who(x)?'You get':'Gets'} <b>${DIEF[f]}</b></p></div>`;}).join('')}</div>`;}
+// A person taps their own die. Bots roll at once, and nobody waits long for someone who has wandered off.
+const DT={r:0,g:'',t:0,auto:false},rolled=(x,r)=>!!x.p.bot||x.p.rolled===r||S.net&&!who(x)&&(DT.auto||!!F.label(x.p.id));
+function dieHTML(R,r){if(DT.r!==r||DT.g!==S.g.gid)Object.assign(DT,{r,g:S.g.gid,t:Date.now(),auto:false});
+  return`<p class="dwhy">${R.length>1?'A tie for furthest without a fizzle. Each rolls.':'Furthest without a fizzle rolls.'}</p><div class="dice n${R.length}">${R.map((x,i)=>{const f=x.got[0].f,ok=rolled(x,r),mine=who(x)&&!ok,[a,b]=ok?DTURN[f].split(','):['0deg','0deg'],T=mine?'button':'div';return`<div class="dcol">${whoHTML(x)}<${T} class="dbox" ${mine?'data-a="roll" aria-label="Roll the die"':''}><div class="cube ${ok?'roll':'idle'}" style="--rx:${a};--ry:${b};--i:${i}">${DF.map((q,j)=>`<i class="f${j}">${DFI[q]()}</i>`).join('')}</div></${T}>${ok?`<p class="dgot" data-k="g${i}" style="--i:${i}" role="status">${who(x)?'You get':'Gets'} <b>${DIEF[f]}</b></p>`:`<p class="dwait" data-k="w${i}">${mine?'<b>Tap to roll</b>':`Blame ${esc(x.p.name)}. Roll it!`}</p>`}</div>`;}).join('')}</div>`;}
 const payHTML=e=>e.k==='leap'?`<b>+${plural(e.m,'space')}</b>`:e.k==='gain'?chip(e.chip,40):e.k==='none'?'<small>None left</small>':e.k==='boost'?ic('flag')+`<b>+${e.n}</b>`:[e.pts?star(e.pts):'',e.k==='tube'?repLines(S.g,null,[e])[0][1]:'',e.ruby?gem(e.ruby):'',e.start?`<span class="st" role="img" aria-label="Start up ${e.start}">${ic('flag')}+${e.start}</span>`:''].join('');
 // What each player did for this step, in a few words or chips.
 const stepSay=(k,y)=>k==='space'?(y.s===53?'The big pot':`Space ${y.s}`):k==='score'?(y.boom?`Fizzled${y.got.some(e=>e.pts)?', took points':', took coins'}`:y.s===53?`Big pot${(b=>b?`: 15 + ${b}`:'')(y.got.find(e=>e.bowl)?.bowl)}`:`Space ${y.s}`):y.ch.slice(0,7).map(c=>chip(c,24)).join('')+(y.ch.length>7?`<small>+${y.ch.length-7}</small>`:'');
 function stepView(r,L){const i=Math.min(S.di||0,L.length-1),x=L[i],end=i===L.length-1,top=Math.max(...x.rows.map(y=>y.run)),tot=y=>`<b class="srun ${y.run===top&&top>0?'ahead':''}" role="img" aria-label="${plural(y.run,'point')} in total">${ic('star')}${y.run}</b>`;
-  const list=x.k==='die'?`${dieHTML(x.rows.filter(y=>y.got.length))}<div class="stot">${x.rows.map(y=>`<span class="${who(y)?'me':''}">${dot(y.p)}${tot(y)}</span>`).join('')}</div>`:`<div class="shead"><span>This step</span><span>Total</span></div><ol class="srow">${x.rows.map((y,j)=>`<li class="${who(y)?'me':''} ${y.got.length?'':'nil'}" style="--i:${j}">${dot(y.p)}<div class="snm"><b>${who(y)?'You':esc(y.p.name)}</b><span class="sch">${stepSay(x.k,y)}</span></div><span class="spay">${y.got.map(e=>payHTML(e)).join('')||'<small>0</small>'}</span>${tot(y)}</li>`).join('')}</ol>`;
-  return sheet(x.t,`${list}<div class="sdots" aria-label="Step ${i+1} of ${L.length}">${L.length>1?L.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join(''):''}</div>`,{lock:true,key:'st'+r+x.k,c:'mid',foot:(end?'':btn('skipst','Skip'))+btn('dice',end?'See results':'Next','go')});}
+  const dr=x.k==='die'?x.rows.filter(y=>y.got.length):[],mineUp=dr.some(y=>who(y)&&!rolled(y,r)),wait=dr.some(y=>!rolled(y,r));for(const y of dr)if(!rolled(y,r))y.run-=sumOf(y.got.map(repPts));
+  const list=x.k==='die'?`${dieHTML(dr,r)}<div class="stot">${x.rows.map(y=>`<span class="${who(y)?'me':''}">${dot(y.p)}${tot(y)}</span>`).join('')}</div>`:`<div class="shead"><span>This step</span><span>Total</span></div><ol class="srow">${x.rows.map((y,j)=>`<li class="${who(y)?'me':''} ${y.got.length?'':'nil'}" style="--i:${j}">${dot(y.p)}<div class="snm"><b>${who(y)?'You':esc(y.p.name)}</b><span class="sch">${stepSay(x.k,y)}</span></div><span class="spay">${y.got.map(e=>payHTML(e)).join('')||'<small>0</small>'}</span>${tot(y)}</li>`).join('')}</ol>`;
+  return sheet(x.t,`${list}<div class="sdots" aria-label="Step ${i+1} of ${L.length}">${L.length>1?L.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join(''):''}</div>`,{lock:true,key:'st'+r+x.k,c:'mid',foot:mineUp?btn('roll','Roll','go'):(end&&!wait?'':btn('skipst','Skip'))+(wait?'':btn('dice',end?'See results':'Next','go'))});}
 function resultView(r){const g=S.g,live=r===g.round&&g.phase!=='over',ps=g.players.map(p=>({p,rep:live?p.rep:p.lastRep,boom:live?p.boom:p.lastBoom,s:live?E.score(p):p.lastScore})),T=x=>roundSum(g,x.p,r,live).tot,by=[...ps].sort((a,b)=>T(b)-T(a)),top=T(by[0]);
   return sheet(`Round ${r} results`,`${myResult(g,ps[mi()],r,live)}<div class="rankh"><span>Everyone</span><span>Round</span><span>Total</span></div><ol class="rank">${by.map(x=>rankRow(g,x,r,live,T(x)===top?0:1)).join('')}</ol>`,{lock:true,key:'res'+r,c:'tall',foot:btn('seen',g.phase==='over'?'See who won':g.phase==='shop'&&!me().cart?'Go to the stall':'Next','go')});}
 /* shop */
@@ -271,6 +275,7 @@ function blameLine(m){startClock();const g=S.g,L=E.waitingOn(g).filter(i=>i!==mi
 function waitView(doing){const g=S.g;startClock();
   const w=E.waitingOn(g).filter(i=>i!==mi()),late=g.players.filter(p=>w.includes(p.id)),done=g.players.filter(p=>!w.includes(p.id)),row=(p,x)=>`<li class="${x?'late':''}">${dot(p)}<b>${p.id===mi()?'You':esc(p.name)}</b><span>${x?esc(S.net&&F.label(p.id)||doing):'Done'}</span></li>`;
   return`<div class="page waitp"><h1 class="disp">${late.length===1?`Blame ${esc(late[0].name)}`:late.length?'Who is holding us up?':'Nearly there'}</h1>${late.length===1&&doing==='Still shopping'?`<p class="lead"><span>${esc(late[0].name)}</span> <span class="wx">${excuse()}</span></p>`:''}<div class="wclock" aria-hidden="true">${clock(waitSecs())}</div><ol>${late.map(p=>row(p,1)).join('')}${done.map(p=>row(p,0)).join('')}</ol></div>`;}
+setInterval(()=>{if(!DT.auto&&S.net&&Date.now()-DT.t>9000&&document.querySelector('.cube.idle')&&!document.querySelector('button.dbox')){DT.auto=true;render();}},1000);
 setInterval(()=>{const c=document.querySelector('.wclock');if(!c||!S.g)return;c.textContent=clock(waitSecs());const x=document.querySelector('.wx');if(x)x.textContent=excuse();},1000);
 function shopView(){const g=S.g,m=me(),spent=S.cart.reduce((a,c)=>a+E.price(g,c),0),n=E.maxBuy(g);
   if(m.cart||(S.net&&F.pendIs('buy')))return waitView('Still shopping');
@@ -394,7 +399,7 @@ const ACT={
   begin(){S.intro=S.g.round;save();},draw(){S.sheet=null;const m=me();if(set.check&&!busy&&S.g.phase==='draw'&&m.st==='draw'&&!(m.shield>0)&&S.risk!==S.g.round&&E.fizzleChance(S.g,m)>=.5){S.risk=S.g.round;S.sheet={k:'sure',w:'risk'};return;}humanDraw();},drawyes(){S.sheet=null;humanDraw();},stop(){const m=me();if(set.check&&!busy&&m.bag.length&&(m.pos<52||S.g.cfg.overflow)&&E.fizzleChance(S.g,m)===0){S.sheet={k:'sure',w:'stop'};return;}ACT.stopyes();},
   stopyes(){S.sheet=null;if(busy)return;const m=me(),n=m.hold?.length||0,at=m.pos;if(doAct({t:'stop'})&&n)showHeld(n,at);},flask(){if(S.anim?.k==='shake')return;if(E.canFlask(S.g,me()))fx.play('flask');if(doAct({t:'flask'})){toast('White put back');}},
   ans(v){const q=me().asks[0];if(!q)return;const before=me().pos,h=me().hold?.length||0;if(doAct({t:'answer',id:q.id,v:JSON.parse(decodeURIComponent(v))})){S.asidePick={};S.spend=[];if(q.k==='hold')showHeld(h,before);if(q.k==='event')S.intro=S.g.round;if(!S.net&&q.k==='peek'&&v!=='null'){busy=true;reveal(q.chips[+v],before);}save();}},aside(i,v){S.asidePick={...S.asidePick,[i]:v};},
-  dice(){const n=resNeed();if(++S.di>=steps(n).length){S.dice=n;S.di=0;}},skipst(){S.dice=resNeed();S.di=0;},
+  dice(){const n=resNeed();if(++S.di>=steps(n).length){S.dice=n;S.di=0;}},roll(){doAct({t:'roll'});},skipst(){S.dice=resNeed();S.di=0;},
   seen(){S.res=resNeed();S.cart=[];S.plan=[];save();},
   put(c){S.cart=[...S.cart.filter(x=>x[0]!==c[0]),c];S.sheet=null;fx.play('pick',{colour:c[0],delay:20});},unput(c){S.cart=S.cart.filter(x=>x!==c);},buy(){const left=me().coins-S.cart.reduce((a,c)=>a+E.price(S.g,c),0),can=E.shopList(S.g).some(x=>x.open&&x.left&&x.price<=left);if(set.check&&!S.cart.length&&can){S.sheet={k:'sure',w:'coins',n:left};return;}ACT.buyyes();},buyyes(){S.sheet=null;if(S.cart.length)fx.play('buy',{count:S.cart.length});if(doAct({t:'buy',cart:S.cart})){S.cart=[];S.plan=[];}},
   plan(k){S.plan=[...S.plan,k];fx.play('pick');},unplan(){S.plan=S.plan.slice(0,-1);},gems(){if(doAct({t:'gems',plan:S.plan}))S.plan=[];}

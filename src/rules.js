@@ -38,7 +38,7 @@ export const RULES=[
     'A chip moves you up the road by its number. A [g2] moves you 2 spaces.',
     'Blue, red and yellow chips do their trick as you draw. Black, green and purple chips do theirs after everyone stops.',
     'Every color has a few different rules, called Sets. Tap a chip to see the rule in this game.',
-    'The road ends at the big pot in front of the cabin, space 53. It is worth 35 coins and 15 points.']},
+    'The road ends at the big pot in the cabin fireplace, space 53. It is worth 35 coins and 15 points.']},
   {id:'whites',title:'Whites and fizzling',lines:[
     'The numbers on your white chips add up. A total of 7 is safe. Over 7, your pot fizzles.',
     'Example: [w3] [w3] [w1] makes 7, so you are safe. Any other white now makes you fizzle.',

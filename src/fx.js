@@ -164,7 +164,7 @@ export function sync(s){const on=opt.sound,lv=level();opt={sound:!!s.sound,motio
   if(document.body.dataset.motion!==level())document.body.dataset.motion=level();
   if(lv!==level()&&level()==='off')clear();if(!opt.sound&&on&&ac)ac.suspend().catch(()=>{});if(opt.sound&&!on){wake();sound('pick',{});}
   const b=was;was=s;if(b&&b.screen!==s.screen)clear();if(!s.game||!b||b.game!==s.game){s.seen=s.result?.round;return;}
-  if(s.dice&&s.dice!==b.dice)sound(String(s.dice).endsWith('die')?'die':'ruby',{});
+  if(s.dice&&s.dice!==b.dice&&!String(s.dice).endsWith('wait'))sound(String(s.dice).endsWith('die')?'die':'ruby',{});
   if(s.intro>b.intro){play(s.last?'lastround':'round');if(s.push)play('push',{n:s.push,delay:s.last?700:200});}
   // Got away with it: a safe chip when the odds shown just before were bad.
   if(s.drawn>b.drawn&&s.round===b.round&&b.risk>=.4&&!s.boom&&s.room>0)play('phew',{delay:420*speed()});

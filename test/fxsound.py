@@ -19,7 +19,7 @@ with sync_playwright() as p:
         if s[0]=='over' and s[2]>=s[1]:break
         if s[6] and s[1]==2 and not hid:
             hid=True;print('hidden, left on screen:',pg.evaluate("()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));const n=document.querySelectorAll('.fx-p').length;delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));return n}"))
-        for q in['.sheet [data-a=begin]','.sheet [data-a=dice]','.sheet [data-a=seen]','.sheet footer .b.go','.sheet .two button:nth-child(2)','.sheet [data-a^="ans:"]','[data-a=buy]','[data-a=gems]','[data-a=stop]' if s[4]>.3 else '[data-a=draw]']:
+        for q in['.sheet [data-a=begin]','.sheet footer [data-a=roll]','.sheet [data-a=dice]','.sheet [data-a=seen]','.sheet footer .b.go','.sheet .two button:nth-child(2)','.sheet [data-a^="ans:"]','[data-a=buy]','[data-a=gems]','[data-a=stop]' if s[4]>.3 else '[data-a=draw]']:
             e=pg.query_selector(q)
             if e:
                 if 'buy' in q:
