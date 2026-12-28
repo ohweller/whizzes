@@ -1,0 +1,16 @@
+/* Animations. Load after style.css. Everything is decoration: it never takes a tap. */
+.fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;contain:strict}.fx-low{z-index:6}.fx-high{z-index:12}
+.fx-p{position:absolute;pointer-events:none;will-change:transform,opacity}.fx-p>svg{width:100%;height:100%;display:block;overflow:visible}
+.fx-b{fill:var(--gold);stroke:var(--coinl);stroke-width:.8}.fx-w{fill:#5DB6E0;stroke:#fff;stroke-width:1.8}.fx-r{fill:var(--ruby);stroke:#fff;stroke-width:1.8}.fx-d{fill:#fff;stroke:#15332C;stroke-width:2}.fx-i{fill:#15332C}
+.fx-pot{fill:#1E2B27;stroke:#fff;stroke-width:2;stroke-linejoin:round}.fx-leg,.fx-rim{stroke:#fff;stroke-width:4;stroke-linecap:round}.fx-shine{fill:none;stroke:#5E7A70;stroke-width:3;stroke-linecap:round}.fx-knob{fill:var(--gold)}.fx-foot2{transform-origin:50% 100%}.fx-lid{height:auto!important}.fx-lid svg{height:auto}
+.fx-rat{fill:#6E625A;stroke:#fff;stroke-width:1.6;stroke-linejoin:round}.fx-ear{fill:#E3A6A0;stroke:#6E625A;stroke-width:1.6}.fx-eye{fill:#fff}.fx-tail{fill:none;stroke:#C98A84;stroke-width:2.6;stroke-linecap:round}
+.fx-ring{border-radius:50%;border:4px solid var(--c,var(--gold))}.fx-rip{border-color:#fff}.fx-dot{border-radius:50%;background:var(--c,var(--gold))}.fx-dust{background:#D9CDB4}.fx-smoke{background:#7D8680}
+.fx-bub{border-radius:50%;background:#CFEBD6;border:2px solid #3C8A5E}
+.fx-tag{white-space:nowrap;width:max-content!important;height:auto!important;background:var(--gold);color:#2A1E05;font-size:19px;font-weight:800;line-height:1;padding:9px 16px;border-radius:12px}
+.fx-bag{display:grid;place-items:center;border-radius:16px;background:var(--paper);border:2px solid var(--line)}.fx-bag .ic{width:26px;height:26px}
+.fx-p>.chip{display:block}
+/* fx moves the bag itself */
+.bagshake .ic{animation:none}
+/* One or no whites left: the last bar breathes while you decide. */
+[data-motion=full] .play:has(.btn.go) .fuse.hot .pips i:last-child{animation:breathe 1.5s ease-in-out infinite}@keyframes breathe{50%{background-color:var(--gold);transform:scaleY(1.35)}}
+[data-motion=off] *{animation:none!important;transition:none!important}

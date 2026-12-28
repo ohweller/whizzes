@@ -1,6 +1,6 @@
 // Looks only: themes, chip colours and chip shapes. Saved on each phone, never part of the rules.
 export const THEMES=[['day','Summer','#8CC4E2','#93B57C'],['dawn','Sunrise','#F3B7A0','#8FA07A'],['sea','Fall','#A9CDDD','#D9B45C'],['rose','Snow day','#AFCBE0','#F6FAFC'],['night','Starry night','#0E1A30','#2F5146'],['pine','Deep forest','#16302A','#2F5B45']];
-export const CHIPSETS=[['classic','Classic'],['soft','Soft'],['bright','Bright'],['clear','Easy to tell apart']];
+export const CHIPSETS=[['bold','Trail signs','Plain shapes, strong contrast'],['wood','Whittled','Forest animals in stained wood'],['pins','Camp pins','Enamel and gold camping gear'],['night','Night glow','Sky and weather in lights']];
 export const SHAPES=[['pebble','Pebble'],['round','Round'],['tile','Tile']];
 const pick=(L,v)=>L.some(x=>x[0]===v)?v:L[0][0];
 export function wearLook(set,el=document.body){el.dataset.theme=pick(THEMES,set.theme);el.dataset.chips=pick(CHIPSETS,set.chips);el.dataset.shape=pick(SHAPES,set.shape);}

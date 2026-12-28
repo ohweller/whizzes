@@ -7,7 +7,7 @@ with sync_playwright() as p:
     for gi,(n,rd) in enumerate([(1,5),(2,7),(3,9),(3,5),(1,7),(2,5)]):
         c=b.new_context(viewport={'width':random.choice([320,390,844]),'height':random.choice([568,700])});pg=c.new_page();pg.on('pageerror',lambda e:errs.append(str(e)));pg.goto('file://'+os.path.abspath(os.path.join(os.path.dirname(__file__),'../dist/index.html')))
         bk={k:random.randint(1,4) for k in 'gbryp'};cfg=dict(n=n,rounds=rd,books=bk,tubes=bool(gi%2),events=True,rivals=['bold','expert','careful'],twists=dict(finale=gi%2==0,together=gi==3,hidden=gi==2,rich=True))
-        pg.evaluate("c=>{localStorage.setItem('whizzes.cfg',JSON.stringify(c));localStorage.setItem('whizzes.set',JSON.stringify({fast:true,sound:false}))}",cfg);pg.reload();pg.click('[data-a=setup]');pg.wait_for_timeout(350);pg.click('[data-a=start]')
+        pg.evaluate("c=>{localStorage.setItem('whizzes.cfg',JSON.stringify(c));localStorage.setItem('whizzes.set',JSON.stringify({motion:'calm',sound:false}))}",cfg);pg.reload();pg.click('[data-a=setup]');pg.wait_for_timeout(350);pg.click('[data-a=start]')
         last=None;same=0;k=0
         J="()=>{const s=__whizz.S(),g=s.g;return g?{ph:g.phase,ask:g.players[0].asks[0]?.k||'',r:g.round,n:g.n,res:s.res,intro:s.intro,scr:s.screen,busy:!!s.anim,st:g.players[0].st,fc:__whizz.E.fizzleChance(g,g.players[0]),win:g.winners||null}:null}"
         while k<6000:

@@ -1,0 +1,22 @@
+/* Tips, Practice and the coach. Colors all come from the theme. */
+.tips .seg{margin-bottom:4px}.tips .seg button{padding:0 2px}
+.tt{width:100%;border-collapse:collapse;background:var(--paper);border-radius:16px;overflow:hidden;margin-top:12px}
+.tt th,.tt td{padding:9px 6px;text-align:left;vertical-align:middle;border-top:1px solid var(--line)}.tt thead th{border-top:0;font-size:15px;font-weight:650;color:var(--soft)}
+.tt tr>:first-child{padding-left:14px;width:74px}.tt tr>:last-child{padding-right:14px;text-align:right;width:66px;line-height:1.15}.tt td b{font-size:19px;font-weight:800}.tt small{display:block;font-size:14px;color:var(--soft);margin:1px 0 4px}.tt .tbs+small{margin:4px 0 0}
+.tb{display:inline-flex;gap:3px;flex:none}.tbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 7px}.tbs em{font-style:normal;font-size:14px;color:var(--soft)}
+.trs,.how1{background:var(--paper);border-radius:16px;padding:2px 14px}.tr1{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:13px 0;border-top:1px solid var(--line)}.tr1:first-child{border-top:0}
+.tr1 .n{font-size:24px;font-weight:800;line-height:1.1;color:var(--okI)}.tr1 .n.neg{color:var(--dangerI)}.tr1>span>b{display:block;font-size:17px;font-weight:750;margin-bottom:2px}.tr1>span>span{font-size:15px;color:var(--soft)}
+.how1{padding:12px 14px}.how1 p+p{margin-top:8px}
+/* practice */
+.pz{padding:16px;margin-top:12px}.pz .kick{font-size:15px;color:var(--soft);font-weight:650}.pz h2{font-size:27px;margin:2px 0 4px}.pz h3{margin:13px 0 7px}.pz .hotx{color:var(--dangerI)}.pz .wrap{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.cx{display:inline-flex;align-items:center;gap:4px;margin-right:5px;font-size:16px}.prs{margin-top:12px;display:grid;gap:5px}.prs p{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--soft)}
+.pcta{display:grid;grid-template-columns:1fr 1.45fr;gap:10px;margin-top:16px}.pcta .btn.stop{background:var(--near);--star:var(--on)}.pcta .btn:disabled{opacity:.45}.pcta .btn.best:disabled,.pbuy.best:disabled{opacity:1;outline:3px solid var(--okI);outline-offset:2px}
+.pbuy{display:flex;align-items:center;gap:12px;width:100%;min-height:66px;padding:9px 14px;border:2px solid var(--line);border-radius:16px;margin-top:10px;font-size:17px}.pbuy>b{flex:1;font-weight:750}.pbuy>b:first-letter{text-transform:uppercase}.pbuy em{font-style:normal;font-weight:800;font-size:20px}.pbuy.miss{border-color:var(--dangerI)}
+.pv{margin-top:16px;border-radius:14px;padding:12px 14px;background:var(--ok)}.pv.no{background:var(--warm)}.pv>b{font-size:18px;font-weight:800}.pv p{margin-top:4px}
+/* the coach's one quiet line */
+.coach{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;width:100%;min-height:34px;padding:6px 12px;border-radius:12px;font-size:15px;line-height:1.3;letter-spacing:-.005em;background:var(--cream);color:var(--ink);position:relative}.coach b{font-weight:800}.coach b:first-letter{text-transform:uppercase}.coach:after{content:"";position:absolute;inset:-5px 0}
+.panel .coach{background:var(--raise);color:var(--on)}.panel .coach b{color:var(--gold)}.panel .coach.off{background:none}.page>.coach{background:var(--paper);margin-bottom:10px;min-height:44px;align-items:center}.sb>.coach{margin-bottom:12px;min-height:44px;align-items:center}
+.sheet .sb>p+p{margin-top:8px}
+.hb nav.four{grid-template-columns:1fr 1fr}
+@media(min-width:540px) and (max-height:520px){.hb nav.four{grid-template-columns:repeat(4,1fr)}}
+.pz .st{vertical-align:-3px}.lead+.pv{margin:0 0 14px}

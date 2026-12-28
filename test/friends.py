@@ -10,7 +10,7 @@ sig=subprocess.Popen(['node',ROOT+'/test/pubserver.mjs',str(SIG)] if PUB else ['
 errs=[];URL=f'http://127.0.0.1:{WEB}/?sig={SIG}'+('&pub=1' if PUB else '')
 def phone(b,name,w=390,h=700,url=URL):
     c=b.new_context(viewport={'width':w,'height':h},has_touch=True);p=c.new_page();p.on('pageerror',lambda e:errs.append(name+': '+str(e)));p.on('console',lambda m:errs.append(name+': '+m.text) if m.type=='error' and 'vibrate' not in m.text and 'favicon' not in m.text and '404' not in m.text else None)
-    p.goto(url);p.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({fast:true,sound:false,check:false}))");p.goto('about:blank');p.goto(url);p.nm=name;return p
+    p.goto(url);p.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({motion:'calm',sound:false,check:false}))");p.goto('about:blank');p.goto(url);p.nm=name;return p
 def tap(p,a,t=8000):p.click(f'[data-a="{a}"]',timeout=t)
 def shot(p,n):p.screenshot(path=f'{OUT}/{n}.png')
 ST="()=>{const s=__whizz.S(),g=s.g;return g?{scr:s.screen,ph:g.phase,r:g.round,me:s.net?__whizz.F.room.seat:0,host:!!__whizz.F.room?.isHost,ids:__whizz.F.room?.X?.host,v:__whizz.F.room?.X?.v}:{scr:s.screen}}"

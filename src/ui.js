@@ -1,20 +1,26 @@
 import * as E from './engine.js';
 import {wearLook,looksHTML,setLook} from './looks.js';
 import {TRACK,MAX_POS,SUPPLY,BOOKS,COLOURS,BUYABLE,VARIED,EVENTS,TWISTS,TUBES,SET_NAMES,UNLOCK} from './data.js';
-import {decide,LEVELS} from './bots.js';
+import {decide,LEVELS,DEFAULT} from './bots.js';
 import {friends} from './friends.js';
 import {DEFS} from './icons.js';
 import {land,front,cabin,homeArt,overArt,bagTop,scenery,placeName,tapPlace} from './scene.js';
+import {fx} from './fx.js';
+import {fxSync,fxDraw,stillFx,quickFx,quietNote} from './fxfacts.js';
 import {HOWTO,RULES,fill} from './rules.js';
-export const VERSION='0.9.4';
+import {tipsUI} from './tips.js';
+import {COLORS,cleanTag,makeLook,wear} from './badge.js';
+import {cleanName} from './room.js';
+export const VERSION='0.9.6';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
-const PC=['#945A05','#2F6B52','#6A4C9C','#B5432A','#2B6C93'];
-const NAMES=['Odo','Pim','Vesna'];
-let set={theme:'day',sound:true,buzz:true,odds:true,fast:false,check:true,name:'You',...store.get('set',{})};
+const NAMES=['Odo','Pim','Vesna'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
+let set={theme:'day',sound:true,buzz:true,odds:true,motion:'full',check:true,name:'You',...store.get('set',{})};
 if(typeof set.name!=='string'||!set.name)set.name='You';
-let cfg={rivals:[ 'typical','bold','careful'],n:3,books:{g:1,b:1,r:1,y:1,p:1},rounds:9,tubes:false,events:true,twists:{},...store.get('cfg',{})};
-{const ok=v=>[1,2,3,4,5,6].includes(v),b=cfg.books||{},r=Array.isArray(cfg.rivals)?cfg.rivals:[];cfg.books=Object.fromEntries(VARIED.map(k=>[k,ok(b[k])?b[k]:1]));cfg.rivals=['typical','bold','careful'].map((d,i)=>Object.hasOwn(LEVELS,r[i])?r[i]:d);if(![1,2,3].includes(cfg.n))cfg.n=3;if(![5,7,9].includes(cfg.rounds))cfg.rounds=9;if(!cfg.twists||typeof cfg.twists!=='object')cfg.twists={};}
+set.tag=cleanTag(set.tag);if(!Object.hasOwn(COLORS,set.color))set.color=0;
+const myLook=()=>makeLook(set.tag,set.name,set.color);
+let cfg={rivals:Array(3).fill(DEFAULT),n:3,books:{g:1,b:1,r:1,y:1,p:1},rounds:9,tubes:false,events:true,twists:{},...store.get('cfg',{})};
+{const ok=v=>[1,2,3,4,5,6].includes(v),b=cfg.books||{},r=Array.isArray(cfg.rivals)?cfg.rivals:[];cfg.books=Object.fromEntries(VARIED.map(k=>[k,ok(b[k])?b[k]:1]));cfg.rivals=Array(3).fill(DEFAULT).map((d,i)=>Object.hasOwn(LEVELS,r[i])?r[i]:d);if(![1,2,3].includes(cfg.n))cfg.n=3;if(![5,7,9].includes(cfg.rounds))cfg.rounds=9;if(!cfg.twists||typeof cfg.twists!=='object')cfg.twists={};}
 let S={screen:'home',g:null,sheet:null,cart:[],plan:[],asidePick:{},intro:0,res:0,anim:null,how:0},timer=0,due=0,dueG=null,busy=false;
 // A damaged save must never stop the game from opening, so check its shape before using it.
 const goodGame=g=>{try{const num=(...a)=>a.every(Number.isFinite),chips=a=>a.every(c=>Object.hasOwn(SUPPLY,c)),n=g.players.length;
@@ -24,10 +30,9 @@ const goodGame=g=>{try{const num=(...a)=>a.every(Number.isFinite),chips=a=>a.eve
       &&p.asks.every(q=>num(q.id)&&(!['peek','aside'].includes(q.k)||chips(q.chips))&&(!['pick','event','upgrade'].includes(q.k)||Array.isArray(q.opts)))&&(p.cart==null||chips(p.cart)));}catch{return false;}};
 const saved=()=>{const s=store.get('save',null);return s&&Date.now()-s.t<864e5&&goodGame(s.g)?s:null;};
 const save=()=>{if(S.net){store.set('rview',{gid:S.g.gid,intro:S.intro,res:S.res});return;}if(S.g)store.set('save',{g:S.g,intro:S.intro,res:S.res,t:Date.now(),ver:VERSION});};
-/* sound and buzz */
-let ac;const tone=(f,t=.12,type='triangle',v=.12,d=0)=>{if(!set.sound)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume?.();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+d;o.type=type;o.frequency.setValueAtTime(f,n);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t);}catch{}};
+/* buzz. Sounds and animations live in fx.js */
 const buzz=p=>{if(set.buzz)try{navigator.vibrate?.(p)}catch{}};
-const chime=()=>{tone(660,.2);tone(880,.3,'triangle',.12,.14);buzz(60);};
+const chime=()=>{fx.play('waiting');buzz(60);};
 /* bits */
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><use href="#s-${n}"/></svg>`;
 const shape=(k,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${k}"/></svg>`;
@@ -40,15 +45,17 @@ const sym=(k,v)=>`<span class="sym" aria-hidden="true">${RSYM[k][v]}</span>`;
 const plural=(n,w)=>`${n} ${n===1?w:w==='ruby'?'rubies':w+'s'}`,cname=c=>`${COLOURS[c[0]].colour.toLowerCase()} ${c[1]}`;
 const btn=(a,t,c='',x='')=>`<button class="b ${c}" data-a="${a}" ${x}>${t}</button>`;
 // Everything on screen is seen from my seat: seat 0 against bots, any seat in a room.
-const mi=()=>S.net&&F.room?Math.max(0,F.room.seat):0,me=()=>S.g.players[mi()],pc=id=>PC[id%PC.length],others=g=>[...g.players.slice(mi()+1),...g.players.slice(0,mi())];
-const dot=(p,x='')=>`<i class="pd" style="background:${pc(p.id)};${x}">${esc(p.name[0])}</i>`;
+const mi=()=>S.net&&F.room?Math.max(0,F.room.seat):0,me=()=>S.g.players[mi()],worn=()=>S.net&&F.room?.X?F.room.worn():wear(S.g.players.map((p,i)=>({name:p.name,bot:p.bot,look:i?null:myLook()}))),pc=id=>COLORS[worn()[id].c][1],others=g=>[...g.players.slice(mi()+1),...g.players.slice(0,mi())];
+// Two letters shrink to fit the circle; --f is the letter size as a share of its width.
+const fit=t=>t.length<2?.54:/[^A-Z0-9]|[MW]/.test(t)?.42:.5;
+const face=(w,k='pd')=>`<i class="${k}" style="background:${COLORS[w.c][1]};--f:${fit(w.t)}">${esc(w.t)}</i>`,dot=p=>face(worn()[p.id]);
 const leads=(g,p)=>p.pts>0&&p.pts===Math.max(...g.players.map(q=>q.pts)),lead=(g,p)=>`<em class="pt ${leads(g,p)?'first':''}">${star(p.pts)}</em>`;
 /* the road, seen from where you stand: slot 0 is your space, slot 1 the next, and so on up to the cabin */
 const WAY=[[-150,286,1.06],[-42,282,1.06],[50,276,1.05],[136,271,1.03],[220,262,1],[298,244,.95],[346,206,.85],[318,177,.68],[266,164,.55],[220,157,.46],[186,150,.38],[172,142,.31],[182,135,.26],[198,131,.22],[208,128,.19],[213,126,.17],[216,124,.15],[217,122,.13]];
 const slot=u=>{const x=Math.min(WAY.length-3.001,Math.max(0,u+2)),i=Math.floor(x),t=x-i,q=[WAY[Math.max(0,i-1)],WAY[i],WAY[i+1],WAY[i+2]||WAY[i+1]];return[0,1,2].map(k=>{const[a,b,c,d]=q.map(v=>v[k]);return .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);});};
 // Things on the road are lists of [key, class, transform, inside], so a frame only has to move them.
 const at3=(x,y,k)=>`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(3)})`;
-const pin=(id,x,y,col,t,r,k,me)=>['p'+id,`pin ${me?'you':''}`,at3(x,y,k),`<path d="M0 0C${-r*.5} ${-r*.8} ${-r} ${-r*1.2} ${-r} ${-r*1.6}a${r} ${r} 0 1 1 ${2*r} 0C${r} ${-r*1.2} ${r*.5} ${-r*.8} 0 0z" fill="${col}"/><text y="${-r*1.6+5}">${esc(t)}</text>`];
+const pin=(id,x,y,col,t,r,k,me)=>['p'+id,`pin ${me?'you':''}`,at3(x,y,k),`<path d="M0 0C${-r*.5} ${-r*.8} ${-r} ${-r*1.2} ${-r} ${-r*1.6}a${r} ${r} 0 1 1 ${2*r} 0C${r} ${-r*1.2} ${r*.5} ${-r*.8} 0 0z" fill="${col}"/><text y="${-r*1.6+(t.length<2?5:4)}" ${t.length<2?'':`style="font-size:${(2*r*fit(t)).toFixed(1)}px"`}>${esc(t)}</text>`];
 // One smooth ribbon that narrows with distance, built once per frame for both its edge and its surface.
 const ribbon=(a,b,ws)=>{const n=Math.max(1,Math.ceil((b-a)*3)),P=Array.from({length:n+1},(_,i)=>slot(a+(b-a)*i/n)),N=P.map((_,i)=>{const p=P[Math.max(0,i-1)],q=P[Math.min(n,i+1)],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(p[1]-q[1])/l,(q[0]-p[0])/l];});
   return ws.map(([w,v])=>{const side=k=>P.map((p,i)=>`${(p[0]+k*N[i][0]*w*p[2]/2).toFixed(1)} ${(p[1]+k*N[i][1]*w*p[2]/2).toFixed(1)}`);return`<path d="M${side(1).join('L')}L${side(-1).reverse().join('L')}z" style="fill:var(${v})"/>`;}).join('');};
@@ -64,12 +71,12 @@ function roadList(){const g=S.g;if(!g)return[];const m=me(),home=E.base(m),hide=
   o.push(['cabin','',at3(cs[0],cs[1]+2-ck*3,ck),cabin],...scenery(cam,camTo===cam?at:null));
   for(let i=Math.min(53,Math.floor(cam+14));i>=Math.max(0,Math.ceil(cam-1.6));i--){const u=i-cam,[x,y,k]=slot(u),T=TRACK[i];
     if(k>.4&&i<53)o.push(track(i,u+.5));o.push(stone(i,u,x,y,k,T.ruby));if(i===home&&u<-.4)o.push(['flag','sflag',at3(x+4*k,y-8*k,k),`<path d="M0 0V-34"/><path d="M0 -34H22L16 -27L22 -20H0z" class="ff"/>`]);}
-  const seen={};if(!hide)for(const p of others(g).sort((a,b)=>E.score(b)-E.score(a))){const q=E.score(p),u=q-cam;if(u<-1.3||u>13)continue;const[x,y,k]=slot(u),n=seen[q]=(seen[q]??-1)+1;o.push(pin(p.id,x+(n*15+(q===at?-20:-9))*k,y-9*k,p.boom?'#6B7280':pc(p.id),p.name[0],13,Math.max(.98,k)));}
-  const[x,y]=slot(0);o.push(pin('me',x,y-10-hop,pc(mi()),m.name[0]||'Y',15,1,1),...placeName());return o;}
+  const seen={},W=worn();if(!hide)for(const p of others(g).sort((a,b)=>E.score(b)-E.score(a))){const q=E.score(p),u=q-cam;if(u<-1.3||u>13)continue;const[x,y,k]=slot(u),n=seen[q]=(seen[q]??-1)+1;o.push(pin(p.id,x+(n*15+(q===at?-20:-9))*k,y-9*k,p.boom?'#6B7280':COLORS[W[p.id].c][1],W[p.id].t,13,Math.max(.98,k)));}
+  const[x,y]=slot(0);o.push(pin('me',x,y-10-hop,COLORS[W[mi()].c][1],W[mi()].t,15,1,1),...placeName());return o;}
 // The view glides along the road, hopping one space at a time.
-const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-function rollTo(t){if(cam===null||still()){cam=camTo=t;return;}if(camTo===t)return;const from=cam,d=Math.abs(t-from),dur=t<from?450:Math.min(1300,170*d+120)*(set.fast?.5:1),t0=performance.now();let last=Math.floor(from);camTo=t;cancelAnimationFrame(raf);
-  const step=now=>{const f=Math.min(1,Math.max(0,(now-t0)/dur));cam=f===1?t:from+(t-from)*f;hop=t>from?Math.abs(Math.sin(Math.PI*cam))*13:0;if(t>from&&Math.floor(cam)>last){last=Math.floor(cam);tone(420+last*9,.05,'triangle',.05);}
+const still=()=>stillFx(set),quick=()=>quickFx(set);
+function rollTo(t){if(cam===null||still()){cam=camTo=t;return;}if(camTo===t)return;const from=cam,d=Math.abs(t-from),dur=t<from?450:Math.min(1300,170*d+120)*(quick()?.5:1),t0=performance.now();let last=Math.floor(from);camTo=t;cancelAnimationFrame(raf);
+  const step=now=>{const f=Math.min(1,Math.max(0,(now-t0)/dur));cam=f===1?t:from+(t-from)*f;hop=t>from?Math.abs(Math.sin(Math.PI*cam))*13:0;if(t>from&&Math.floor(cam)>last){last=Math.floor(cam);fx.play('hop',{n:last});}
     if(f===1)hop=0;drawRoad();if(f<1)raf=requestAnimationFrame(step);};raf=requestAnimationFrame(step);}
 function map(){return`<svg class="hill" viewBox="0 36 390 294" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The road ahead. You are at space ${E.score(me())} of 53"><g data-still="land"></g></svg><svg class="hill over" viewBox="0 36 390 294" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g id="road" data-still="road"></g></svg><svg class="hill over" viewBox="0 36 390 294" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g data-still="front"></g></svg>`;}
 // The scenery never changes, so it is put in once and left alone. The road is redrawn only when something on it moved.
@@ -108,7 +115,7 @@ function drawView(){const busy=held(),g=S.g,m=me(),hide=E.potsHidden(g)&&g.playe
   ${barHTML(g,m)}
   ${waitMe?`<div class="wait">Everyone is waiting for you</div>`:''}</div>
   <div class="panel">${evHTML(g)}<div class="rivals n${g.players.length-1}">${others(g).map(p=>rival(g,p,hide)).join('')}</div>
-  ${fuseHTML(g,m,note)}${potHTML(g,m)}
+  ${fuseHTML(g,m,note)}${C.strip()}${potHTML(g,m)}
   <div class="cta">${out||m.ready?`<div class="hold"><span>${m.ready?'Waiting for the others to choose':m.boom?'Watching the others':'Safe. Watching the others'}</span>${m.ready||m.boom?'':`<span class="pay">${pay}</span>`}</div>`:`<button class="btn stop" data-a="stop" ${busy?'aria-disabled="true"':''}><b>Stop</b><span class="pay">${pay}</span></button><button class="btn go" data-a="draw" ${!m.bag.length?'disabled':busy?'aria-disabled="true"':''}><b>Draw</b></button>`}</div>
   <div class="tools">${seeBag(m)}${ff?t('flask',ic('flask'),'Undo white','fl'):t('flaskinfo',ic('flask'),m.flask?'Flask':'Empty',m.flask?'':'off')}${t('shake',SHAKE,'Shake','',out||m.ready||busy||m.bag.length<2?'disabled':'')}${t('guide',ic('book'),'Rules')}</div>
   ${S.anim?animView():''}</div></div>`;}
@@ -145,15 +152,23 @@ function sheets(){const s=S.sheet;if(!s)return'';const g=S.g;
     case'track':return sheet('The road to the cabin',`<p class="lead">Your score is the space after your last chip.</p><div class="trk">${TRACK.map((t,i)=>`<span class="${i===E.score(me())?'me':''} ${t.ruby?'gem':''}"><b>${i}</b>${coin(t.coins)}${star(t.pts)}${t.ruby?ic('ruby'):''}</span>`).join('')}</div>`,{c:'tall'});
     case'flask':return sheet('Your flask',`<p class="lead">${me().flask?'Full. Right after you draw a white that does not fizzle you, tap it to put that white back.':'Empty. Refill it for 2 rubies after shopping.'}</p>`);
     case'bot':return F.botSheet(s);
+    case'coach':return C.sheet(s);
     case'msg':return sheet(esc(s.t),`<p class="lead">${esc(s.d)}</p>`,{foot:btn('close','OK','go')});
     case'pl':{const p=g.players[s.i];return sheet(esc(p.name),playerStats(g,p),{key:'pl'+s.i,c:'tall',foot:btn(g.phase==='over'&&S.res>=g.round?'close':'menu','Back','dark')});}
-    case'menu':return sheet('Scores',`${S.net?F.strip():''}${board(g,1)}${roundTable(g)}${g.hist.length?`<h3>Points by round</h3>${graph(g)}`:''}${g.cfg.tubes?`<h3>Your tubes</h3>${tubesView(me())}`:''}<div class="mbtn">${btn('guide','Chip guide')}${btn('how','How to play')}${btn('settings','Settings')}${btn('home',S.net?'Leave room':'Leave game')}</div>${S.net?F.menu():''}<p class="note">Your game is saved on ${S.net?'every phone':'this phone'} after every move.</p>`,{c:'tall'});
+    case'menu':return sheet('Scores',`${S.net?F.strip():''}${board(g,1)}${roundTable(g)}${g.hist.length?`<h3>Points by round</h3>${graph(g)}`:''}${g.cfg.tubes?`<h3>Your tubes</h3>${tubesView(me())}`:''}<div class="mbtn">${btn('guide','Chip guide')}${btn('how','How to play')}${btn('settings','Settings')}${btn('home',S.net?'Leave room':'Leave game')}</div>${C.menu()}${S.net?F.menu():''}<p class="note">Your game is saved on ${S.net?'every phone':'this phone'} after every move.</p>`,{c:'tall'});
     case'sure':{const m=me(),w={stop:['Stop already?',`Nothing left in your bag can fizzle you, so another draw is free.`,'Draw instead','draw','Stop anyway','stopyes'],risk:['Risky draw!',`${Math.round(E.fizzleChance(g,m)*100)} in 100 chance to fizzle. Stopping now keeps ${plural(TRACK[E.score(m)].coins,'coin')} and ${plural(TRACK[E.score(m)].pts,'point')}.`,'Stop here','stopyes','Draw anyway','drawyes'],coins:['Leave without buying?',`You still have ${plural(s.n,'coin')}. Unspent coins are lost.`,'Keep shopping','close','Leave','buyyes'],leave:['Leave the game?',S.net?'A bot plays for you until you come back. Your seat is kept for 24 hours.':'It stays saved on this phone for 24 hours. Tap Continue to come back.','Keep playing','close','Leave','leaveyes']}[s.w];
       return sheet(w[0],`<p class="lead">${w[1]}</p>`,{key:'sure'+s.w,foot:btn(w[3],w[2],'go')+btn(w[5],w[4])});}
     case'stats':return sheet('Your stats',statsBody());
-    case'settings':return sheet('Settings',`${looksHTML(set,chip)}${tog('sound','Sound',set.sound)}${tog('buzz','Buzz',set.buzz)}${tog('odds','Show exact fizzle chance',set.odds)}${tog('check','Check before risky moves',set.check,'Asks first if you might regret it')}<p class="note">Version ${VERSION}</p>`);
+    case'icon':return iconSheet(s);
+    case'settings':return sheet('Settings',`${iconRow()}${looksHTML(set,chip)}${tog('sound','Sound',set.sound)}${tog('buzz','Buzz',set.buzz)}<h3>Animations</h3>${seg('motion',[['full','Full'],['calm','Calm'],['off','Off']],set.motion)}${quietNote()}${tog('odds','Show exact fizzle chance',set.odds)}${tog('check','Check before risky moves',set.check,'Asks first if you might regret it')}<p class="note">Version ${VERSION}</p>`);
     case'ver':{const k=s.c;return sheet(COLOURS[k].colour+' chip',`<p class="lead">Pick how the ${COLOURS[k].colour.toLowerCase()} chip works.</p>${[1,2,3,4].map(v=>{const r=BOOKS[k][v];return`<button class="row ver ${cfg.books[k]===v?'on':''}" data-a="setver:${k}:${v}"><span class="cs">${chip(k,46)}${sym(k,v)}</span><span class="tx"><b>Set ${v}: ${r.short}</b><span>${r.long}</span><span class="tags">${Object.entries(r.price).map(([a,p])=>priceTag(k+a,p)).join('')}</span></span></button>`;}).join('')}`,{c:'tall'});}
   }return'';}
+/* your icon: letters, color and name, with a live preview */
+const iconRow=()=>`<button class="row icr" data-a="icon">${face({t:myLook().split(':')[0],c:set.color},'av')}<span class="tx"><b>Your icon</b><span>Letters and color</span></span><span class="chev">›</span></button>`;
+const iconName=s=>F.room?(F.room.X?.g.players[F.room.seat]?.name||F.room.name):cleanName(s.name)||'You';
+function iconSheet(s){const n=iconName(s),t=makeLook(s.tag,n,0).split(':')[0];
+  return sheet('Your icon',`<div class="icp">${face({t,c:s.color},'av')}<b>${esc(n)}</b></div><div class="icf"><label class="fld"><span>Letters</span><input id="itag" maxlength="2" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(makeLook('',n,0).split(':')[0])}" value="${esc(s.tag)}"></label>${F.room?'':`<label class="fld"><span>Name</span><input id="iname" maxlength="12" autocomplete="nickname" autocapitalize="words" placeholder="Name" value="${s.name==='You'?'':esc(s.name)}"></label>`}</div>
+  <h3>Color</h3><div class="sws" role="group" aria-label="Color">${COLORS.map(([k,c],i)=>`<button data-a="icol:${i}" style="background:${c}" class="${i===s.color?'on':''}" aria-pressed="${i===s.color}" aria-label="${k}"></button>`).join('')}</div><p class="note">If two players in a room pick the same color, the later seat gets the next free one.</p>`,{key:'icon',foot:btn('iconok','Done','go')});}
 const tog=(a,t,v,d='')=>`<button class="tog" data-a="tog:${a}" role="switch" aria-checked="${!!v}"><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span><i class="${v?'on':''}"></i></button>`;
 /* questions from the engine */
 function askView(q){const m=me(),g=S.g,A=(v,t,c='',x='')=>btn('ans:'+encodeURIComponent(JSON.stringify(v)),t,c,x),L={lock:true,key:'ask'+q.id};
@@ -197,11 +212,11 @@ function shopView(){const g=S.g,m=me(),spent=S.cart.reduce((a,c)=>a+E.price(g,c)
   if(m.cart||(S.net&&F.pendIs('buy')))return`<div class="page"><div class="hold">Waiting for the others to shop</div></div>`;
   const left=m.coins-spent;return`<div class="page stall"><header class="top"><h1 class="disp">Chip stall</h1><div class="purse">${coin(left)}${gem(m.rubies)}</div></header>
   <div class="cols"><span>${m.short?`<b>Someone earlier took the last ${cname(m.short)}.</b> Choose again.`:`Pick up to ${n} colors`}</span><i>1</i><i>2</i><i>4</i></div>
-  <div class="jars">${BUYABLE.map(k=>{const L=E.shopList(g).filter(x=>x.c[0]===k),open=L[0].open,inb=S.cart.find(c=>c[0]===k),can=open&&L.some(x=>x.left&&x.price<=left);return`<button class="jar ${open?'':'shut'} ${inb?'in':''} ${can||inb?'':'dim'}" data-a="chip:${k}">${chip(inb||k,46)}<span class="tx"><b>${COLOURS[k].colour}</b>${!open?`<span class="noway">Not until round ${UNLOCK[k]}</span>`:!L.some(x=>x.left)?'<span class="noway">Sold out</span>':`<span>${ruleOf(k).short}</span>`}</span>${[1,2,4].map(v=>{const x=L.find(x=>x.c===k+v);return x?`<i class="${inb===x.c?'got':x.price<=left&&x.left&&open?'':'far'}" aria-label="${cname(x.c)} costs ${x.price}${!open?', not on sale yet':!x.left?', sold out':x.price>left&&inb!==x.c?', too expensive':''}">${inb===x.c||(open&&x.left&&x.price<=left)?ic('coin'):'<svg class="nox" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19"/></svg>'}${x.price}</i>`:'<i class="none"></i>';}).join('')}</button>`;}).join('')}</div>
+  ${C.strip()}<div class="jars">${BUYABLE.map(k=>{const L=E.shopList(g).filter(x=>x.c[0]===k),open=L[0].open,inb=S.cart.find(c=>c[0]===k),can=open&&L.some(x=>x.left&&x.price<=left);return`<button class="jar ${open?'':'shut'} ${inb?'in':''} ${can||inb?'':'dim'}" data-a="chip:${k}">${chip(inb||k,46)}<span class="tx"><b>${COLOURS[k].colour}</b>${!open?`<span class="noway">Not until round ${UNLOCK[k]}</span>`:!L.some(x=>x.left)?'<span class="noway">Sold out</span>':`<span>${ruleOf(k).short}</span>`}</span>${[1,2,4].map(v=>{const x=L.find(x=>x.c===k+v);return x?`<i class="${inb===x.c?'got':x.price<=left&&x.left&&open?'':'far'}" aria-label="${cname(x.c)} costs ${x.price}${!open?', not on sale yet':!x.left?', sold out':x.price>left&&inb!==x.c?', too expensive':''}">${inb===x.c||(open&&x.left&&x.price<=left)?ic('coin'):'<svg class="nox" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19"/></svg>'}${x.price}</i>`:'<i class="none"></i>';}).join('')}</button>`;}).join('')}</div>
   <div class="dock"><div class="slots">${Array.from({length:n},(_,i)=>S.cart[i]?`<button data-a="unput:${S.cart[i]}" aria-label="Remove ${cname(S.cart[i])}">${chip(S.cart[i],46)}</button>`:'<i></i>').join('')}</div><button class="b sq" data-a="bagall" aria-label="Your chips">${ic('bag')}</button>${btn('buy',S.cart.length?'Buy':'Buy nothing',S.cart.length?'go':'')}</div></div>`;}
 function gemView(){const g=S.g,m=me(),s={r:m.rubies,flask:m.flask,tube:m.tube,start:m.start};let gain=0;for(const x of S.plan){s.r-=2;if(x==='flask')s.flask=true;if(x==='pot')s.start++;if(x==='tube'){s.tube++;if(TUBES[s.tube].ruby)s.r++;}}
   const mv=E.gemMoves(g,m,s),t=TUBES[s.tube+1],R=(k,i,a,b)=>`<button class="row" data-a="plan:${k}" ${mv.includes(k)?'':'disabled'}>${i}<span class="tx"><b>${a}</b><span>${b}</span></span><span class="cost">${gem(2)}</span></button>`;
-  return`<div class="page"><header class="top"><h1 class="disp">Spend rubies</h1><div class="purse">${gem(s.r)}</div></header><p class="lead">${E.isFinal(g)?'Last chance. Leftover rubies become 1 point for every 2.':'Or save them for later.'}</p>
+  return`<div class="page"><header class="top"><h1 class="disp">Spend rubies</h1><div class="purse">${gem(s.r)}</div></header><p class="lead">${E.isFinal(g)?'Last chance. Leftover rubies become 1 point for every 2.':'Or save them for later.'}</p>${C.strip()}
   ${E.isFinal(g)?'':R('pot',`<span class="big">${ic('flag')}</span>`,'Move your start up 1',`Now at ${s.start}. Lasts all game.`)+R('flask',`<span class="big">${ic('flask')}</span>`,s.flask?'Flask is full':'Refill your flask','Undo one white in a later round.')}
   ${g.cfg.tubes&&t?R('tube',`<span class="big">${t.ruby?ic('ruby'):t.pts?ic('star'):chip(t.chip,34)}</span>`,'Next tube',`Gain ${t.ruby?'a ruby':t.pts?plural(t.pts,'point'):'a '+cname(t.chip)}`)+tubesView({tube:s.tube}):''}
   <div class="dock">${btn('unplan','Undo','',S.plan.length?'':'disabled')}${btn('gems',S.plan.length?'Done':'Save them','go')}</div></div>`;}
@@ -219,19 +234,18 @@ function awards(g){const n=p=>p.id===mi()?'You':p.name,T=g.players.filter(p=>p.t
 function record(){const g=S.g,m=me();if(!m.tally||S.counted===g.gid)return;S.counted=g.gid;const a=store.get('stats',{}),seen=Array.isArray(a.seen)?a.seen:[a.last];if(seen.includes(g.gid))return;a.seen=[...seen,g.gid].slice(-60);const t=m.tally,add=(k,v)=>a[k]=(a[k]||0)+v,mx=(k,v)=>a[k]=Math.max(a[k]||0,v);a.last=g.gid;add('games',1);const w=g.winners.includes(mi());add('wins',w?1:0);a.streak=w?(a.streak||0)+1:0;mx('bestStreak',a.streak);mx('high',m.pts);mx('far',t.best);add('fizz',t.fizz);add('rounds',g.hist.length);add('seven',t.safe7);add('chips',t.draws);mx('worst',t.fizz);store.set('stats',a);}
 function statsBody(){const a=store.get('stats',{});if(!a.games)return'<p class="lead">Finish a game and your stats will show up here.</p>';const pc=(x,y)=>y?Math.round(100*x/y)+'%':'0%';
   return`<div class="stats2">${[['Games',a.games],['Wins',`${a.wins} <small>${pc(a.wins,a.games)}</small>`],['Best score',a.high],['Furthest space',a.far],['Best win streak',a.bestStreak],['Fizzles',`${a.fizz} <small>${pc(a.fizz,a.rounds)} of rounds</small>`],['Most in one game',plural(a.worst,'fizzle')],['Stopped at exactly 7',a.seven],['Chips drawn',a.chips]].map(([k,v])=>`<div><b class="disp">${v}</b><span>${k}</span></div>`).join('')}</div>`;}
-const confetti=()=>`<div class="conf" aria-hidden="true">${Array.from({length:12},(_,i)=>`<i style="left:${i%2?74+(i*7)%22:(i*5)%22}%;--w:${(i*53)%40-20}px;--r:${(i*97)%500-250}deg;animation-delay:${(i%8)*.16}s">${chip('ogbryp'[i%6],22+i%3*6)}</i>`).join('')}</div>`;
 function overView(){const g=S.g,w=g.winners.map(i=>g.players[i].name),mine=g.winners.includes(mi()),tied=g.players.filter(p=>p.pts===Math.max(...g.players.map(q=>q.pts))).length>g.winners.length;
-  record();return`<div class="page over">${mine?confetti():''}<div class="ohero" data-theme="${mine&&!['night','pine'].includes(set.theme)?'dawn':set.theme}">${overArt}<h1 class="disp">${mine?(w.length>1?'You share the win!':'You win!'):esc(w.join(' and '))+(w.length>1?' win':' wins')}</h1><p>${mine?'The cabin is yours':'They get the cabin'}</p></div>${tied?'<p class="lead">Tied on points, so the pot that went furthest in the last round wins.</p>':''}${board(g,1)}<h3>Awards</h3><div class="aw">${awards(g).map(([i,t,w,d])=>`<div>${i}<span><small>${t}</small><b>${esc(w)}</b><small>${d}</small></span></div>`).join('')}</div>${roundTable(g)}<h3>Points by round</h3>${graph(g)}<div class="dock">${btn('homeover','Home')}${S.net&&!F.room.isHost?`<div class="hold">Waiting for ${esc(g.players[F.room.X.host].name)}</div>`:btn('again','Play again','go')}</div></div>`;}
+  record();return`<div class="page over"><div class="ohero" data-theme="${mine&&!['night','pine'].includes(set.theme)?'dawn':set.theme}">${overArt}<h1 class="disp">${mine?(w.length>1?'You share the win!':'You win!'):esc(w.join(' and '))+(w.length>1?' win':' wins')}</h1><p>${mine?'The cabin is yours':'They get the cabin'}</p></div>${tied?'<p class="lead">Tied on points, so the pot that went furthest in the last round wins.</p>':''}${board(g,1)}<h3>Awards</h3><div class="aw">${awards(g).map(([i,t,w,d])=>`<div>${i}<span><small>${t}</small><b>${esc(w)}</b><small>${d}</small></span></div>`).join('')}</div>${roundTable(g)}<h3>Points by round</h3>${graph(g)}<div class="dock">${btn('homeover','Home')}${S.net&&!F.room.isHost?`<div class="hold">Waiting for ${esc(g.players[F.room.X.host].name)}</div>`:btn('again','Play again','go')}</div></div>`;}
 /* outer screens */
-const homeView=()=>{const s=saved();return`<div class="home">${homeArt}<h1 class="disp"><span>The Whizzes</span><span>of Whitingberg</span></h1><div class="hb"><p>Draw chips, follow the road to the cabin, and stop before your pot fizzles.</p>${s?`<button class="b go big" data-a="resume">Continue<small>Round ${s.g.round} of ${s.g.cfg.rounds}, ${plural(s.g.players[0].pts,'point')}</small></button>`:''}${btn('friends','Play with friends',s?'big':'go big')}${btn('setup',s?'New game against bots':'Play against bots','big')}<nav>${btn('how','How to play')}${btn('stats','Your stats')}${btn('settings','Settings')}</nav>${F.recent()}</div></div>`;};
+const homeView=()=>{const s=saved();return`<div class="home">${homeArt}<h1 class="disp"><span>The Whizzes</span><span>of Whitingberg</span></h1><div class="hb"><p>Draw chips, follow the road to the cabin, and stop before your pot fizzles.</p>${s?`<button class="b go big" data-a="resume">Continue<small>Round ${s.g.round} of ${s.g.cfg.rounds}, ${plural(s.g.players[0].pts,'point')}</small></button>`:''}${btn('friends','Play with friends',s?'big':'go big')}${btn('setup',s?'New game against bots':'Play against bots','big')}<nav class="four">${btn('how','How to play')}${btn('tips','Tips and practice')}${btn('stats','Your stats')}${btn('settings','Settings')}</nav>${F.recent()}</div></div>`;};
 const seg=(a,o,v)=>`<div class="seg">${o.map(([k,t])=>`<button data-a="${a}:${k}" class="${String(v)===String(k)?'on':''}">${t}</button>`).join('')}</div>`;
-function setupView(){const same=[1,2,3,4].find(n=>VARIED.every(k=>cfg.books[k]===n));
+function setupView(){const W=wear([{name:set.name,look:myLook()},...NAMES.map((_,i)=>({name:rname(i),bot:1}))]),same=[1,2,3,4].find(n=>VARIED.every(k=>cfg.books[k]===n));
   return`<div class="page setup"><header class="top"><button class="close" data-a="${F.room?'setupdone':'homeover'}" aria-label="Back">${ic('x')}</button><h1 class="disp">${F.room?'Game setup':'New game'}</h1></header>
-  ${F.room?'':`<h3>Rivals</h3>${seg('n',[[1,'1'],[2,'2'],[3,'3']],cfg.n)}<div class="rvs">${NAMES.slice(0,cfg.n).map((n,i)=>`<button class="card" data-a="lvl:${i}">${dot({id:i+1,name:n})}<b>${n}</b><span>${LEVELS[cfg.rivals[i]].t}</span></button>`).join('')}</div><p class="note">Tap a rival to change how they play.</p>`}
+  ${F.room?'':`<h3>Rivals</h3>${seg('n',[[1,'1'],[2,'2'],[3,'3']],cfg.n)}<div class="rvs">${NAMES.slice(0,cfg.n).map((_,i)=>[rname(i),i]).map(([n,i])=>`<button class="card" data-a="lvl:${i}">${face(W[i+1])}<b>${esc(n)}</b><span>${LEVELS[cfg.rivals[i]].t}</span></button>`).join('')}</div><p class="note">Tap a rival to change its name, level or style.</p>`}
   <h3>Chip rules</h3><div class="presets">${[1,2,3,4].map(n=>`<button data-a="preset:${n}" class="${same===n?'on':''}">Set ${n}<small>${SET_NAMES[n]}</small></button>`).join('')}<button data-a="preset:0">Surprise me</button><button data-a="custom" class="${S.custom||!same?'on':''}" aria-expanded="${!!S.custom}">Mix your own</button></div>
   ${!S.custom?'':VARIED.map(k=>`<button class="row" data-a="ver:${k}"><span class="cs">${chip(k,46)}${sym(k,cfg.books[k])}</span><span class="tx"><span class="h"><b>${COLOURS[k].colour}</b><small>Set ${cfg.books[k]} rule</small></span><span>${BOOKS[k][cfg.books[k]].short}</span></span><span class="chev">›</span></button>`).join('')}
   <h3>Rounds</h3>${seg('rounds',[[5,'5 quick'],[7,'7'],[9,'9 full']],cfg.rounds)}
-  <h3>Extras</h3>${tog('events','Event cards','' +cfg.events==='true','A new twist each round')}${tog('tubes','Prize tubes',cfg.tubes,'A second track with 12 prizes')}${Object.entries(TWISTS).map(([k,t])=>tog('tw-'+k,t.t,cfg.twists[k],t.d)).join('')}
+  <h3>Extras</h3>${tog('events','Event cards','' +cfg.events==='true','A new twist each round')}${tog('tubes','Prize tubes',cfg.tubes,'A second track with 12 prizes')}${Object.entries(TWISTS).map(([k,t])=>tog('tw-'+k,t.t,cfg.twists[k],t.d)).join('')}${C.setup(!!F.room)}
   <div class="dock">${F.room?btn('setupdone','Done','go'):btn('start','Start game','go')}</div></div>`;}
 const RI={ruby:gem,coin,star},marks=(t,z)=>fill(t,(k,n)=>k==='flask'?ic(k):RI[k]?(n?RI[k](n):ic(k)):chip(k,z),esc);
 const HOW=HOWTO.map(([h,t,p])=>[h,t,()=>marks(p,60)]);
@@ -244,7 +258,7 @@ function gameView(){const g=S.g,m=me(),need=resNeed();if(g.phase==='over'&&S.res
   else if(g.phase==='shop')main=shopView();
   else if(g.phase==='gems')main=m.rdone||(S.net&&F.pendIs('gems'))?`<div class="page"><div class="hold">Waiting for the others</div></div>`:gemView();
   else{main=drawView();if(S.intro<g.round||m.asks[0]?.k==='event'&&!(S.net&&F.pend))over=introView();}
-  if(m.asks[0]&&!S.anim&&!(S.net&&F.pend)&&m.asks[0].k!=='event'&&!(S.res<need&&need<g.round))over=askView(m.asks[0]);
+  if(m.asks[0]&&!S.anim&&!(S.net&&F.pend)&&m.asks[0].k!=='event'&&!(S.res<need&&need<g.round))over=C.ask(askView(m.asks[0]));
   return main+(S.net?F.bar(onlyMe()):'')+(S.sheet?sheets():over);}
 const onlyMe=()=>{const w=E.waitingOn(S.g);return w.length===1&&w[0]===mi()&&S.intro>=S.g.round&&!S.anim&&(S.g.phase!=='draw'||me().placed>0);};
 /* tiny DOM patcher, so a bot's move never swallows your tap */
@@ -253,56 +267,59 @@ function patch(a,b){if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||(a.node
   for(const x of[...a.attributes])if(!b.hasAttribute(x.name))a.removeAttribute(x.name);for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);
   const A=[...a.childNodes],B=[...b.childNodes];for(let i=0;i<Math.max(A.length,B.length);i++){if(!B[i])A[i].remove();else if(!A[i])a.append(B[i]);else patch(A[i],B[i]);}}
 let was='',lastScreen='',lastView='',viewAt=0,opener='';
-function render(){wearLook(set);const v={friends:F.joinView,room:F.lobbyView,home:homeView,setup:setupView,how:howView,rules:rulesView,game:gameView}[S.screen]();const h=S.screen==='game'?v:v+sheets();if(h===was){dress();return;}was=h;const t=document.createElement('div');t.id='app';t.innerHTML=h;const key=S.screen+(S.screen==='game'?S.g.phase:''),sh=t.querySelector('.sheet')?.dataset.k||'',view=key+'|'+sh,had=lastView.split('|')[1];
+function render(){wearLook(set);const v={friends:F.joinView,room:F.lobbyView,home:homeView,setup:setupView,tips:C.view,how:howView,rules:rulesView,game:gameView}[S.screen]();const h=S.screen==='game'?v:v+sheets();if(h===was){dress();return;}was=h;const t=document.createElement('div');t.id='app';t.innerHTML=h;const key=S.screen+(S.screen==='game'?S.g.phase:''),sh=t.querySelector('.sheet')?.dataset.k||'',view=key+'|'+sh,had=lastView.split('|')[1];
   if(sh)for(const e of t.children)if(!e.matches('.veil,.sheet'))e.inert=true;
   if(view!==lastView&&sh&&!had)opener=document.activeElement?.closest?.('[data-a]')?.dataset.a||opener;
   patch($('#app'),t);dress();was=h;if(key!==lastScreen){lastScreen=key;scrollTo(0,0);}
   if(view!==lastView){const first=!lastView;lastView=view;viewAt=performance.now();const f=x=>x?.focus({preventScroll:true});
-    if(sh)f($('.sheet'));else if(!first&&(document.activeElement===document.body||!document.activeElement))f(opener&&document.querySelector(`[data-a="${CSS.escape(opener)}"]`)||$('[data-a=draw]'));}}
+    if(sh)f($('.sheet'));else if(!first&&(document.activeElement===document.body||!document.activeElement))f(opener&&document.querySelector(`[data-a="${CSS.escape(opener)}"]`)||$('[data-a=draw]'));}
+  fxSync(S,set,S.g&&me(),S.g&&resNeed());}
 /* play */
 const REV=(g,p,c,before)=>{const at=p.pos-before;if(g.phase==='over')p={...p,pot:p.lastPot};if(p.boom)return['Fizzled',overBy(g,p)];if(c[0]==='r'&&p.aside.includes(c)&&E.book(g,'r')===2)return['Saved','Use it after you stop'];return[`+${at}`,c[0]==='w'?`Whites ${E.heat(g,p)} of ${E.limit(g,p)}`:`${COLOURS[c[0]].colour} ${c[1]}`];};
 let animT=0,wasWaiting=false;
 function reveal(c,before,then){const g=S.g,p=me(),[t,s]=REV(g,p,c,before);S.anim={k:'chip',c,t,s,boom:p.boom,n:(p.drawN||0)+'-'+g.n};$('#live').textContent=`${COLOURS[c[0]].colour} ${c[1]}. ${t} ${s}`;
-  if(p.boom){tone(180,.5,'sawtooth',.14);tone(90,.7,'square',.1,.1);buzz([90,50,180]);}else if(c[0]==='w'){tone(240+E.heat(g,p)*30,.18,'square',.06);buzz(35);}else{tone(520,.1);tone(780,.14,'triangle',.1,.07);buzz(15);}
-  render();clearTimeout(animT);setTimeout(()=>{busy=false;render();},set.fast?120:380);animT=setTimeout(()=>{S.anim=null;render();loop();},p.boom?1500:set.fast?420:900);}
+  buzz(p.boom?[90,50,180]:c[0]==='w'?35:15);
+  render();fxDraw(g,p,c,before,set);clearTimeout(animT);setTimeout(()=>{busy=false;render();},quick()?120:380);animT=setTimeout(()=>{S.anim=null;render();loop();},p.boom?1500:quick()?420:900);}
 function doAct(a){if(S.net){const r=F.act(a);if(!r.ok){toast(r.err);return false;}return true;}const r=E.act(S.g,0,a);if(!r.ok){toast(r.err);render();return false;}save();return true;}
 function humanDraw(){if(held()||S.g.phase!=='draw'||me().st!=='draw')return;const g=S.g,at=me().pos,n=me().drawN||0;
-  if(S.net){busy=true;clearTimeout(animT);S.anim={k:'shake'};tone(130,.12,'triangle',.08);render();setTimeout(()=>{if(!S.net||S.g.gid!==g.gid||!doAct({t:'draw'}))F0();},set.fast?90:220);return;}
+  if(S.net){busy=true;clearTimeout(animT);S.anim={k:'shake'};render();fx.play('bag');setTimeout(()=>{if(!S.net||S.g.gid!==g.gid||!doAct({t:'draw'}))F0();},quick()?90:220);return;}
   if(E.lockstep(S.g)){if(doAct({t:'draw'})){if((me().drawN||0)>n){busy=true;reveal(me().lastDrawn,at);}else render();loop();}return;}
-  busy=true;clearTimeout(animT);S.anim={k:'shake'};tone(130,.12,'triangle',.08);render();
-  setTimeout(()=>{if(S.g!==g||S.screen!=='game'){if(S.g===g){busy=false;S.anim=null;}return;}const before=me().pos;if(doAct({t:'draw'}))reveal(me().lastDrawn,before);else{busy=false;S.anim=null;}loop();},set.fast?90:260);}
+  busy=true;clearTimeout(animT);S.anim={k:'shake'};render();fx.play('bag');
+  setTimeout(()=>{if(S.g!==g||S.screen!=='game'){if(S.g===g){busy=false;S.anim=null;}return;}const before=me().pos;if(doAct({t:'draw'}))reveal(me().lastDrawn,before);else{busy=false;S.anim=null;}loop();},quick()?90:260);}
 function loop(){clearTimeout(timer);if(S.screen!=='game'||!S.g)return;const g=S.g;if(g.phase==='over')return;
   if(S.net){const w=onlyMe();if(w&&!wasWaiting){chime();if(document.hidden)document.title='Your turn! '+TITLE;}wasWaiting=w;return;}
   const wait=E.waitingOn(g),bots=wait.filter(i=>i>0);const meWait=wait.length===1&&wait[0]===0&&g.phase==='draw'&&me().placed>0&&S.intro>=g.round;if(meWait&&!wasWaiting&&!E.lockstep(g)){chime();if(document.hidden)document.title='Your turn! '+TITLE;}wasWaiting=meWait;
   if(!bots.length)return;if(S.res<resNeed()&&['shop','gems'].includes(g.phase))return;if(g.phase==='draw'&&S.intro<g.round)return;
-  const lock=E.lockstep(g),human=me().st==='draw';let d=g.phase!=='draw'?60:lock?(human?90:500):(human?1300:520)/bots.length;if(set.fast)d*=.55;if(S.anim&&lock)d=Math.max(d,500);
+  const lock=E.lockstep(g),human=me().st==='draw';let d=g.phase!=='draw'?60:lock?(human?90:500):(human?1300:520)/bots.length;if(S.anim&&lock)d=Math.max(d,500);
   // Taps call loop() too: keep the move already due, or steady tapping would hold the rivals up for ever.
   const now=performance.now(),at=now+d*(.7+Math.random()*.6);due=dueG===g&&due>now?Math.min(due,at):at;dueG=g;
   timer=setTimeout(()=>{due=0;if(S.g!==g||S.screen!=='game')return;const i=bots[Math.floor(Math.random()*bots.length)],n=me().drawN||0,before=me().pos;const a=decide(g,i);if(a)E.act(g,i,a);save();if((me().drawN||0)>n){busy=true;reveal(me().lastDrawn,before);}else render();loop();},due-now);}
 const TITLE='The Whizzes of Whitingberg';let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toastT);toastT=setTimeout(()=>e.className='',1800);}
-function begin(){S.net=false;cam=camTo=null;const b=cfg.books;S={...S,screen:'game',sheet:null,cart:[],plan:[],asidePick:{},intro:0,res:0,anim:null,g:E.newGame({rounds:cfg.rounds,books:b,tubes:cfg.tubes,events:cfg.events,twists:cfg.twists,players:[{name:set.name||'You'},...NAMES.slice(0,cfg.n).map((name,i)=>({name,bot:cfg.rivals[i]}))]})};busy=false;save();render();loop();}
+function begin(){S.net=false;cam=camTo=null;const b=cfg.books;Object.assign(S,{screen:'game',sheet:null,cart:[],plan:[],asidePick:{},intro:0,res:0,anim:null,g:E.newGame({rounds:cfg.rounds,books:b,tubes:cfg.tubes,events:cfg.events,twists:cfg.twists,coach:!!cfg.coach,players:[{name:set.name||'You'},...NAMES.slice(0,cfg.n).map((_,i)=>({name:rname(i),bot:cfg.rivals[i]}))]})});busy=false;save();render();loop();}
 const keep=()=>{store.set('set',set);store.set('cfg',cfg);};
 const F0=()=>{busy=false;if(S.anim?.k==='shake')S.anim=null;render();};
-const gameCfg=()=>({rounds:cfg.rounds,books:{...cfg.books},tubes:!!cfg.tubes,events:!!cfg.events,twists:{...cfg.twists}});
+const gameCfg=()=>({rounds:cfg.rounds,books:{...cfg.books},tubes:!!cfg.tubes,events:!!cfg.events,twists:{...cfg.twists},coach:!!cfg.coachAll});
 const ACT={
-  shake(){if(held()||!doAct({t:'shake'}))return;busy=true;clearTimeout(animT);S.anim={k:'shake'};[0,.08,.17,.25,.36].forEach((d,i)=>tone(150+i%2*60,.07,'square',.05,d));buzz([30,40,30,40,30]);setTimeout(()=>{busy=false;S.anim=null;toast('Bag shaken');render();loop();},set.fast?250:550);},
+  shake(){if(held()||!doAct({t:'shake'}))return;busy=true;clearTimeout(animT);S.anim={k:'shake'};buzz([30,40,30,40,30]);render();fx.play('shake');setTimeout(()=>{busy=false;S.anim=null;toast('Bag shaken');render();loop();},quick()?250:550);},
   custom(){S.custom=!S.custom;},stats(){S.sheet={k:'stats'};},setup(){S.screen='setup';S.sheet=null;},how(){if(S.screen!=='how'&&S.screen!=='rules')S.from=S.screen;S.screen='how';S.how=0;S.sheet=null;},rules(){if(S.screen!=='how'&&S.screen!=='rules')S.from=S.screen;S.screen='rules';S.sheet=null;},howx(){S.screen=S.from&&S.from!=='how'?S.from:'home';},hown(){S.how++;},howb(){S.how--;},
+  icon(){const nm=$('#nm')?.value;S.sheet={k:'icon',tag:set.tag,color:set.color,name:cleanName(nm)||set.name,from:S.sheet?.k};},icol(i){S.sheet={...S.sheet,color:+i};},
+  iconok(){const s=S.sheet;set.tag=cleanTag(s.tag);set.color=s.color;if(!F.room){set.name=cleanName(s.name)||set.name;if(S.g){S.g.players[0].name=set.name;save();}const e=$('#nm');if(e&&set.name!=='You')e.value=set.name;}keep();F.room?.setLook(myLook());S.sheet=s.from?{k:s.from}:null;},
   settings(){S.sheet={k:'settings'};},home(){if(S.g?.phase!=='over')S.sheet={k:'sure',w:'leave'};else ACT.leaveyes();},leaveyes(){if(S.net){F.ACT.leaveroom();return;}save();S.screen='home';S.sheet=null;},homeover(){if(S.net){F.ACT.leaveroom();return;}F.forget();if(S.g?.phase==='over')store.del('save');S.screen='home';S.sheet=null;},
   resume(){const s=saved();if(!s)return;cam=camTo=null;Object.assign(S,{screen:'game',g:s.g,intro:s.intro,res:s.res,sheet:null,cart:[],plan:[],anim:null});busy=false;},
   start(){begin();},again(){if(S.net){F.room.start(S.g.cfg);return;}begin();},close(){S.sheet=null;},back(){S.sheet={k:'guide'};},menu(){S.sheet={k:'menu'};},guide(){S.sheet={k:'guide'};},bag(){S.sheet={k:'bag'};},pl(i){S.sheet={k:'pl',i:+i};},bagall(){S.sheet={k:'rival',i:mi()};},event(){S.sheet={k:'event'};},track(){S.sheet={k:'track'};},flaskinfo(){S.sheet={k:'flask'};},rival(i){S.sheet={k:'rival',i:+i};},chip(c){S.sheet={k:'chip',c,back:S.sheet?.k==='guide'};},
-  spot(i){tapPlace(+i);},look(k,v){setLook(set,k,v);keep();},tog(k){if(k in set)set[k]=!set[k];else if(k.startsWith('tw-')){k=k.slice(3);cfg.twists={...cfg.twists,[k]:!cfg.twists[k]};}else cfg[k]=!cfg[k];keep();},
-  n(v){cfg.n=+v;keep();},rounds(v){cfg.rounds=+v;keep();},lvl(i){const L=Object.keys(LEVELS);cfg.rivals[i]=L[(L.indexOf(cfg.rivals[i])+1)%4];keep();},preset(n){for(const k of VARIED)cfg.books[k]=+n||1+Math.floor(Math.random()*4);keep();},ver(c){S.sheet={k:'ver',c};},setver(k,v){cfg.books[k]=+v;S.sheet=null;keep();},
+  motion(v){set.motion=v;keep();},spot(i){tapPlace(+i);},look(k,v){setLook(set,k,v);keep();},tog(k){if(k in set)set[k]=!set[k];else if(k.startsWith('tw-')){k=k.slice(3);cfg.twists={...cfg.twists,[k]:!cfg.twists[k]};}else cfg[k]=!cfg[k];keep();},
+  n(v){cfg.n=+v;keep();},rounds(v){cfg.rounds=+v;keep();},lvl(i){S.sheet={k:'bot',solo:+i,lv:cfg.rivals[i]};},preset(n){for(const k of VARIED)cfg.books[k]=+n||1+Math.floor(Math.random()*4);keep();},ver(c){S.sheet={k:'ver',c};},setver(k,v){cfg.books[k]=+v;S.sheet=null;keep();},
   begin(){S.intro=S.g.round;save();},draw(){S.sheet=null;const m=me();if(set.check&&!busy&&S.g.phase==='draw'&&m.st==='draw'&&!(m.shield>0)&&S.risk!==S.g.round&&E.fizzleChance(S.g,m)>=.5){S.risk=S.g.round;S.sheet={k:'sure',w:'risk'};return;}humanDraw();},drawyes(){S.sheet=null;humanDraw();},stop(){const m=me();if(set.check&&!busy&&m.bag.length&&m.pos<52&&E.fizzleChance(S.g,m)===0){S.sheet={k:'sure',w:'stop'};return;}ACT.stopyes();},
-  stopyes(){S.sheet=null;if(busy)return;if(doAct({t:'stop'})){tone(440,.1);tone(330,.2,'triangle',.1,.1);}},flask(){if(S.anim?.k==='shake')return;if(doAct({t:'flask'})){tone(700,.1);tone(500,.1,'sine',.1,.08);toast('White put back');}},
+  stopyes(){S.sheet=null;if(busy)return;doAct({t:'stop'});},flask(){if(S.anim?.k==='shake')return;if(E.canFlask(S.g,me()))fx.play('flask');if(doAct({t:'flask'})){toast('White put back');}},
   ans(v){const q=me().asks[0];if(!q)return;const before=me().pos,n=me().pot.length;if(doAct({t:'answer',id:q.id,v:JSON.parse(decodeURIComponent(v))})){S.asidePick={};if(q.k==='event')S.intro=S.g.round;if(!S.net&&q.k==='peek'&&v!=='null'){busy=true;reveal(q.chips[+v],before);}save();}},aside(i,v){S.asidePick={...S.asidePick,[i]:v};},
-  seen(){S.res=resNeed();S.cart=[];S.plan=[];save();if(S.g.phase==='over'){if(S.g.winners.includes(mi()))[523,659,784,1047].forEach((f,i)=>tone(f,.3,'triangle',.12,i*.12));}},
-  put(c){S.cart=[...S.cart.filter(x=>x[0]!==c[0]),c];S.sheet=null;tone(600,.08);},unput(c){S.cart=S.cart.filter(x=>x!==c);},buy(){const left=me().coins-S.cart.reduce((a,c)=>a+E.price(S.g,c),0),can=E.shopList(S.g).some(x=>x.open&&x.left&&x.price<=left);if(set.check&&!S.cart.length&&can){S.sheet={k:'sure',w:'coins',n:left};return;}ACT.buyyes();},buyyes(){S.sheet=null;if(doAct({t:'buy',cart:S.cart})){S.cart=[];S.plan=[];tone(880,.12);tone(1100,.15,'triangle',.1,.08);}},
-  plan(k){S.plan=[...S.plan,k];tone(660,.08);},unplan(){S.plan=S.plan.slice(0,-1);},gems(){if(doAct({t:'gems',plan:S.plan}))S.plan=[];}
+  seen(){S.res=resNeed();S.cart=[];S.plan=[];save();},
+  put(c){S.cart=[...S.cart.filter(x=>x[0]!==c[0]),c];S.sheet=null;fx.play('pick',{colour:c[0],delay:20});},unput(c){S.cart=S.cart.filter(x=>x!==c);},buy(){const left=me().coins-S.cart.reduce((a,c)=>a+E.price(S.g,c),0),can=E.shopList(S.g).some(x=>x.open&&x.left&&x.price<=left);if(set.check&&!S.cart.length&&can){S.sheet={k:'sure',w:'coins',n:left};return;}ACT.buyyes();},buyyes(){S.sheet=null;if(S.cart.length)fx.play('buy',{count:S.cart.length});if(doAct({t:'buy',cart:S.cart})){S.cart=[];S.plan=[];}},
+  plan(k){S.plan=[...S.plan,k];fx.play('pick');},unplan(){S.plan=S.plan.slice(0,-1);},gems(){if(doAct({t:'gems',plan:S.plan}))S.plan=[];}
 };
 // A second tap meant for the last screen must not press whatever has just appeared under the finger.
 const GUARD=new Set(['draw','stop','flask','shake','ans','begin','seen','buy','gems','again','homeover']);
 // Friends rooms: every change from any phone comes through here, including the answer to my own move.
-const F=friends({sheet,store,esc,btn,ic,set,cfg:gameCfg,toast,render:()=>render(),VERSION,S,waitingOn:E.waitingOn,color:i=>S.net&&S.g?pc(i):PC[i%PC.length],unstick:()=>F0(),
+const F=friends({solo:i=>({name:rname(i),set(n,lv){cfg.names={...cfg.names,[i]:n};cfg.rivals[i]=lv;keep();},taken:n=>[set.name,...[0,1,2].filter(j=>j!==i).map(rname)].includes(n)}),sheet,store,esc,btn,ic,set,cfg:gameCfg,toast,render:()=>render(),VERSION,S,waitingOn:E.waitingOn,face,iconRow,look:myLook,unstick:()=>F0(),
   nudge:ago=>{if(S.net&&busy&&S.anim?.k==='shake'&&!F.pend&&ago>1500)F0();},
   onQuit(){clearTimeout(animT);busy=false;Object.assign(S,{net:false,g:null,anim:null,sheet:null,screen:'home'});cam=camTo=null;document.title=TITLE;},
   onGame(room){const X=room.X;
@@ -313,8 +330,11 @@ const F=friends({sheet,store,esc,btn,ic,set,cfg:gameCfg,toast,render:()=>render(
     if(S.screen==='game'&&(drew||took)){busy=true;reveal(took?m.pot.at(-1).c:m.lastDrawn,old.pos);}else{if(S.anim?.k==='shake'&&!F.pend&&m.ready){busy=false;S.anim=null;}render();}
     loop();}});
 Object.assign(ACT,F.ACT);
+// Tips, practice and the coach live in tips.js and coach.js.
+const C=tipsUI({S,ic,btn,chip,st,sheet,cfg:()=>cfg,held,mi,save});C.wrap(ACT);GUARD.add('coachgo');
 export function boot(){document.body.insertAdjacentHTML('afterbegin',DEFS+'<div id="live" role="status"></div>');
   document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||b.ariaDisabled==='true')return;const[k,...r]=b.dataset.a.split(':');if(S.screen==='game'&&GUARD.has(k)&&performance.now()-viewAt<300)return;const f=ACT[k];if(!f)return;f(...r);render();loop();});
+  document.addEventListener('input',e=>{const s=S.sheet,k={itag:'tag',iname:'name'}[e.target.id];if(s?.k!=='icon'||!k)return;const v=k==='tag'?cleanTag(e.target.value):e.target.value;if(k==='tag'&&!e.isComposing&&e.target.value!==v)e.target.value=v;S.sheet={...s,[k]:v};render();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet){S.sheet=null;render();}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(S.g)save();}else{document.title=TITLE;loop();}});
   window.__whizz={S:()=>S,E,F};

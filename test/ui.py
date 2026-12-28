@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
     pg.goto('file://'+__import__('os').path.abspath('dist/index.html')+'');shot(pg,'home')
     T=lambda a:pg.click(f'[data-a="{a}"]',timeout=4000)
-    pg.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({fast:true,sound:false}))");pg.reload();T('setup');pg.wait_for_timeout(300);shot(pg,'setup');T('custom');pg.wait_for_timeout(100);T('ver:b');pg.wait_for_timeout(300);shot(pg,'ver');T('setver:b:1');T('tog:tubes')
+    pg.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({motion:'calm',sound:false}))");pg.reload();T('setup');pg.wait_for_timeout(300);shot(pg,'setup');T('custom');pg.wait_for_timeout(100);T('ver:b');pg.wait_for_timeout(300);shot(pg,'ver');T('setver:b:1');T('tog:tubes')
     T('start');pg.wait_for_timeout(400);shot(pg,'intro')
     seen=set();n=0
     st=lambda:pg.evaluate("()=>{const s=__whizz.S(),g=s.g,m=g.players[0];return{ph:g.phase,r:g.round,res:s.res,intro:s.intro,ask:m.asks[0]?.k||null,st:m.st,heat:__whizz.E.fizzleChance(g,m),pot:m.pot.length,anim:!!s.anim,boom:m.boom}}")
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     
     for w,h,th,n in [(1280,800,'day','desk'),(390,844,'night','night'),(360,600,'sea','small')]:
         c2=b.new_context(viewport={'width':w,'height':h});q=c2.new_page();q.on('pageerror',lambda e:errs.append(str(e)));q.goto('file://'+__import__('os').path.abspath('dist/index.html')+'')
-        q.evaluate("t=>localStorage.setItem('whizzes.set',JSON.stringify({fast:true,sound:false,theme:t}))",th);q.reload();q.click('[data-a=setup]');q.click('[data-a=start]');q.wait_for_timeout(200)
+        q.evaluate("t=>localStorage.setItem('whizzes.set',JSON.stringify({motion:'calm',sound:false,theme:t}))",th);q.reload();q.click('[data-a=setup]');q.click('[data-a=start]');q.wait_for_timeout(200)
         q.query_selector('.sheet footer .b.go').click()
         for _ in range(4):
             q.wait_for_timeout(700);d=q.query_selector('[data-a=draw]:not([disabled])');d and d.click()

@@ -18,7 +18,7 @@ export const isFinal=g=>g.round===g.cfg.rounds;
 export const lockstep=g=>isFinal(g)||!!g.cfg.twists.together;
 export const potsHidden=g=>g.phase==='draw'&&(has(g,'fog')||!!g.cfg.twists.hidden);
 export function newGame(o){
-  const g={v:1,gid:o.gid||Math.random().toString(36).slice(2,10),seed:(o.seed??Math.floor(Math.random()*2**32))>>>0,cfg:{rounds:o.rounds??9,books:{g:1,b:1,r:1,y:1,p:1,...o.books},tubes:!!o.tubes,big:!!o.big,overflow:!!o.overflow,events:o.events!==false,twists:{...o.twists}},
+  const g={v:1,gid:o.gid||Math.random().toString(36).slice(2,10),seed:(o.seed??Math.floor(Math.random()*2**32))>>>0,cfg:{rounds:o.rounds??9,books:{g:1,b:1,r:1,y:1,p:1,...o.books},tubes:!!o.tubes,big:!!o.big,overflow:!!o.overflow,coach:!!o.coach,events:o.events!==false,twists:{...o.twists}},
     round:0,phase:'',step:0,event:null,deck:[],supply:supplyFor(o.players.length,o),players:[],rc:[],first:0,n:0,askN:0,hist:[]};
   g.rc=Array(o.players.length+1).fill(0);const T=o.players.length;
   g.players=o.players.map((p,i)=>({id:i,name:p.name,bot:p.bot||null,bag:[...START_BAG],pot:[],aside:[],hold:[],bowl:[],next:[],pts:0,rubies:g.cfg.twists.rich?3:1,flask:true,start:0,tube:0,head:0,rats:0,pos:0,st:'idle',asks:[],rep:[],n:0,tally:{fizz:0,safe7:0,best:0,flask:0,die:0,draws:0,white:0,shakes:0,rubies:0}}));

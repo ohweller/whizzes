@@ -43,7 +43,7 @@ with sync_playwright() as p:
     def openstate(n,theme='day'):
         global cur
         cur=n;o=dict(ST[n]);
-        wipe();pg.evaluate("t=>localStorage.setItem('whizzes.set',JSON.stringify({sound:false,fast:true,theme:t}))",theme);r=pg.evaluate(MK,o);pg.reload();pg.wait_for_timeout(260);return r
+        wipe();pg.evaluate("t=>localStorage.setItem('whizzes.set',JSON.stringify({sound:false,motion:'calm',theme:t}))",theme);r=pg.evaluate(MK,o);pg.reload();pg.wait_for_timeout(260);return r
     for n in ST:
         openstate(n)
         for w,h in SIZES:

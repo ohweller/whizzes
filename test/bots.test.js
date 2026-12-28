@@ -1,0 +1,35 @@
+import test from 'node:test';import A from 'node:assert/strict';
+import * as E from '../src/engine.js';import {decide,LEVELS,STYLES,levelOf} from '../src/bots.js';import {soundGame} from '../src/room.js';import {BOOKS,TWISTS} from '../src/data.js';
+import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from '../src/botbook.js';import {VALUES,BLACKS} from '../src/buyvalues.js';
+const levels=Object.keys(LEVEL_BLOCKS),styled=levels.flatMap(l=>Object.keys(STYLE_BLOCKS).map(s=>l+':'+s)),every=[...levels,...styled,...Object.keys(OLD_NAMES)];
+const fm=h=>{h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);return(h^(h>>>16))>>>0;};
+const dice=s=>()=>{s=(s+0x9e3779b9)>>>0;return fm(s)/4294967296;};
+const keys=(o,l,at)=>{for(const k of Object.keys(o))A.ok(l.includes(k),at+' has an unknown setting: '+k);for(const k of l)A.ok(k in o,at+' is missing '+k);};
+const num=(v,a,b,at)=>A.ok(typeof v==='number'&&v>=a&&v<=b,at+' should be a number from '+a+' to '+b);
+const list=(v,ok,at)=>A.ok(Array.isArray(v)&&v.length===9&&v.every(ok),at+' should be a list of 9');
+test('every level block is valid',()=>{for(const[k,b]of Object.entries(LEVEL_BLOCKS)){A.match(k,/^[a-z][a-z0-9]*$/);A.ok(b.name&&b.about&&b.name.length<15,k);
+  keys(b,['name','about','buying','slips','stop','flask','rubies','fizzle','watches',...(b.stop==='odds'?['bravery']:[])],k);
+  A.ok(b.buying==='guess'||b.buying in VALUES||b.buying>=0&&b.buying<=1,k+' buying');num(b.slips,0,2,k+' slips');if(b.stop==='odds')list(b.bravery,x=>x>=-3&&x<=3,k+' bravery');else num(b.stop,0,1,k+' stop');
+  if(b.flask!=='early'){A.ok([1,2,3].includes(b.flask.white),k+' flask');num(b.flask.from,1,10,k+' flask');}
+  if(!['mixed','flask sooner'].includes(b.rubies))list(b.rubies,x=>['start','flask','save'].includes(x),k+' rubies');if(b.fizzle!=='even')list(b.fizzle,x=>x==='shop'||x==='points',k+' fizzle');
+  for(const w in b.watches)A.ok(['blacks','bonusDie','lastRound'].includes(w),k+' watches '+w);}A.ok(DEFAULT in LEVEL_BLOCKS);});
+test('every style block is valid',()=>{for(const[k,b]of Object.entries(STYLE_BLOCKS)){A.match(k,/^[a-z][a-z0-9]*$/);keys(b,['name','about','likes','pairs','bravery'],k);A.ok(b.name&&b.about);num(b.bravery,-2,2,k);
+  for(const q in b.likes){A.ok('ogbrypkt124'.includes(q)&&q.length===1,k+' likes '+q);num(b.likes[q],0,5,k);}for(const q of b.pairs){A.ok('ogbrypkt'.includes(q.buy)&&'ogbrypkt'.includes(q.own));num(q.atLeast,1,20,k);num(q.times,0,5,k);if(q.version)num(q.version,1,6,k);}}});
+test('learned values are complete',()=>{for(const n in VALUES)for(const s in VALUES[n]){A.equal(Object.keys(VALUES[n][s]).length,15);for(const c in VALUES[n][s]){A.ok(BOOKS[c[0]][1].price[c[1]]);A.equal(VALUES[n][s][c].length,8);for(const v of VALUES[n][s][c])num(v,0.01,100,n+s+c);}}for(const t of[BLACKS.two,BLACKS.more])A.ok(t.length===3&&t.every(r=>r.length===6));});
+test('levels are listed; old names and level:style names are accepted but not listed',()=>{A.deepEqual(Object.keys(LEVELS),levels);for(const n of every){A.ok(Object.hasOwn(LEVELS,n),n);A.ok(LEVELS[n].t);}
+  for(const n of['medium:','medium:nope','nope','constructor','__proto__','balanced'])A.ok(!Object.hasOwn(LEVELS,n),n);
+  for(const n of[null,undefined,'nope','toString'])A.equal(levelOf(n).level,DEFAULT);for(const n of['careful','typical','bold','expert'])A.ok(Object.hasOwn(LEVELS,n));A.ok(STYLES.balanced);});
+test('every level and style plays whole games over all options, with no refused move or unsound state',()=>{
+  for(let s=0;s<200;s++){const r=dice(s*77+5),R=n=>Math.floor(r()*n),b={};for(const k of'gbryp')b[k]=1+R(6);if(R(2))b.t=1+R(5);if(!R(3))b.k=5+R(2);
+    const g=E.newGame({seed:R(2**31),rounds:[1,5,7,9,12][R(5)],books:b,tubes:R(2)>0,events:R(2)>0,big:R(2)>0,overflow:R(2)>0,twists:Object.fromEntries(Object.keys(TWISTS).filter(()=>!R(4)).map(t=>[t,true])),players:Array.from({length:2+R(4)},(_,i)=>({name:'p'+i,bot:every[(s*3+i)%every.length]}))});
+    for(let k=0;g.phase!=='over';k++){A.ok(k<9000,'stuck');const w=E.waitingOn(g),i=w[R(w.length)],a=decide(g,i,r);A.ok(a,g.phase);const q=E.act(g,i,a);A.ok(q.ok,q.err+JSON.stringify(a));if(k%40===0)A.ok(soundGame(g));}}});
+test('no level or style looks at the order of a bag, the seed or the cards to come',()=>{let seen=0;
+  for(let s=0;s<every.length*2;s++){const b={};for(const k of'gbryp')b[k]=1+(s*7+k.charCodeAt(0))%6;const g=E.newGame({seed:s*7919+3,rounds:7,books:b,tubes:s%2>0,players:[0,1,2].map(i=>({name:'p'+i,bot:every[(s+i*5)%every.length]}))});
+    for(let k=0;g.phase!=='over';k++){const w=E.waitingOn(g),i=w[k%w.length],h=structuredClone(g);for(const p of h.players)p.bag.reverse();h.seed=1;h.gid='x';h.rc=h.rc.map(()=>9);h.deck.reverse();
+      const a=decide(g,i,dice(k));A.deepEqual(decide(h,i,dice(k)),a);seen++;A.ok(E.act(g,i,a).ok);}}A.ok(seen>2000);});
+test('when pots are hidden, a bot does not use them',()=>{let seen=0;for(let s=0;s<40;s++){const g=E.newGame({seed:s*31+7,events:false,twists:{hidden:true},players:[0,1,2].map(i=>({name:'p'+i,bot:'medium'}))});
+  for(let k=0;g.phase!=='over';k++){const w=E.waitingOn(g),i=w[k%w.length],a=decide(g,i,dice(k));if(g.phase==='draw'){const h=structuredClone(g);for(const p of h.players)if(p.id!==i){p.pos=30;p.boom=false;p.st='out';}A.deepEqual(decide(h,i,dice(k)),a);seen++;}E.act(g,i,a);}}A.ok(seen>500);});
+test('each level clearly beats the one below it',()=>{ // an alarm for big slips; the real measuring is done with npm run winrates
+  for(let up=1;up<levels.length;up++){let w=0;const N=320;for(let m=0;m<N;m++){const r=dice(m*31+up*9001),me=m%4,s=1+(m>>2)%4,g=E.newGame({seed:Math.floor(r()*2**32),books:{g:s,b:s,r:s,y:s,p:s},events:false,players:[0,1,2,3].map(i=>({name:'p'+i,bot:levels[i===me?up:up-1]}))});
+      while(g.phase!=='over'){const i=E.waitingOn(g)[0];E.act(g,i,decide(g,i,r));}if(g.winners.includes(me))w+=1/g.winners.length;}
+    A.ok(w/N>.27,levels[up]+' won only '+w/N);}});
