@@ -4,7 +4,7 @@ import {TRACK,MAX_POS,SUPPLY,BOOKS,COLOURS,BUYABLE,VARIED,EVENTS,TWISTS,TUBES,SE
 import {decide,LEVELS} from './bots.js';
 import {friends} from './friends.js';
 import {DEFS} from './icons.js';
-export const VERSION='0.8';
+export const VERSION='0.8.1';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const PC=['#945A05','#2F6B52','#6A4C9C','#B5432A','#2B6C93'];

@@ -37,7 +37,9 @@ function station(id,opts,on,lazy){
       const had=[...links];for(const l of had)l.close(); // each by hand: PeerJS's own destroy() skips every second link to the same phone
       peer.disconnect();setTimeout(()=>peer.destroy(),had.length?FLUSH+50:0);}};
   // A note to ourselves through the server. It only comes back if the server has us signed in under this id.
-  const say=()=>peer.socket.send({type:'CANDIDATE',dst:id,payload:{echo:1}});
+  // Only for a server of our own (the older `peer` package stays silent on a take-back). The public service always answers
+  // OPEN or ID-TAKEN, and hangs up on anyone who writes to themselves, so it must never get one.
+  const own=/^(127\.0\.0\.1|localhost)$/.test(opts.host||''),say=()=>own&&peer.socket.send({type:'CANDIDATE',dst:id,payload:{echo:1}});
   const ready=()=>{if(dead||up)return;up=ever=true;tries=refused=0;peer._lastServerId=id;clearInterval(watch);if(!echoes)say();on.up?.();};
   const lost=w=>{if(dead)return;clearInterval(watch);clearTimeout(ping);ping=0;const was=up;up=false;
     if(!ever||peer.destroyed||w==='taken'&&++refused>3){me.close();return w==='taken'?on.taken?.():on.fail?.();}
