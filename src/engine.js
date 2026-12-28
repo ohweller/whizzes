@@ -15,7 +15,7 @@ const isK=k=>x=>acts(x)[0]===k;
 export const rule=(g,c)=>BOOKS[c][book(g,c)];
 export const has=(g,e)=>g.event===e;
 export const isFinal=g=>g.round===g.cfg.rounds;
-export const lockstep=g=>isFinal(g)||!!g.cfg.twists.together;
+export const lockstep=g=>isFinal(g)||has(g,'stampede')||!!g.cfg.twists.together;
 export const potsHidden=g=>g.phase==='draw'&&(has(g,'fog')||!!g.cfg.twists.hidden);
 export function newGame(o){
   const g={v:1,gid:o.gid||Math.random().toString(36).slice(2,10),seed:(o.seed??Math.floor(Math.random()*2**32))>>>0,cfg:{rounds:o.rounds??9,books:{g:1,b:1,r:1,y:1,p:1,...o.books},tubes:!!o.tubes,big:!!o.big,overflow:!!o.overflow,coach:!!o.coach,events:o.events!==false,twists:{...o.twists}},
@@ -38,7 +38,7 @@ export function tailsBetween(a,b){let n=0;for(let t=a;t<b;t++)if(TAILS.has(t%50)
 function startRound(g){
   g.round++;g.phase='event';g.step=0;g.event=null;
   if(g.round>1)g.first=(g.first+1)%table(g);
-  for(const p of g.players){Object.assign(p,{pot:[],hold:[],bowl:[],st:'draw',boom:false,saved:false,shield:0,dbl:false,fresh:false,ready:null,rep:[],asks:[],head:0,rats:0,coins:0,mode:null,cart:null,rdone:false,placed:0,got:0,short:null});}
+  for(const p of g.players){Object.assign(p,{pot:[],hold:[],bowl:[],st:'draw',boom:false,saved:false,shield:0,dbl:false,fresh:false,ready:null,rep:[],asks:[],head:0,rats:0,coins:0,mode:null,cart:null,rdone:false,placed:0,got:0,short:null,stash:null,bet:null});}
   if(g.round===6)for(const p of g.players)give(g,p,'w1');
   if(g.cfg.events){g.event=g.deck.pop();if(!g.deck.length)g.deck=Object.keys(EVENTS);eventNow(g);}
   flow(g);
@@ -50,7 +50,9 @@ function eventNow(g){
     if(e==='underdog'&&p.pts===min){p.rubies++;gain(g,p,'o1');}
     if(e==='refill'){if(p.flask)p.pts++;else p.flask=true;}
     if(e==='toast'){if(p.pts===max)p.pts++;else p.rubies++;}
+    if(e==='raccoon'&&p.bag.length>1)p.stash=p.bag.splice(rnd(g,table(g),p.bag.length),1)[0];
     if(EVENTS[e].ask){
+      if(e==='bets'){ask(g,p,{k:'event',ev:e,opts:EVENTS[e].ask.slice(0,P.length+1)});continue;}
       if(e==='clean'&&(p.rubies<2||!p.bag.includes('w1')))continue;
       if(e==='swap'&&!p.bag.includes('o1'))continue;
       ask(g,p,{k:'event',ev:e,opts:EVENTS[e].ask.filter(o=>!(o==='b1'||o==='r1')||g.supply[o]>0)});
@@ -155,6 +157,7 @@ function flow(g){
     if(g.phase==='draw'){
       for(const p of g.players)settle(g,p);
       const act=g.players.filter(p=>p.st==='draw');
+      if(has(g,'stampede')&&act.length&&!busy(g)&&g.players.some(p=>p.boom)){for(const p of act){p.ready=null;p.st='out';finishDraw(g,p);}continue;}
       if(lockstep(g)&&act.length&&!busy(g)&&act.every(p=>p.ready)){
         g.beat=(g.beat||0)+1;
         for(const p of act){const r=p.ready;p.ready=null;if(r==='stop'){p.st='out';finishDraw(g,p);}else drawOne(g,p);}
@@ -224,6 +227,7 @@ function scoreStep(g){
     if(TRACK[score(p)].ruby){p.rubies++;p.rep.push({k:'space',ruby:1});}
     const e=(o)=>{p.pts+=o.pts||0;p.rubies+=o.ruby||0;p.rep.push({k:'event',...o});};
     if(has(g,'judges')&&!p.boom)e({pts:2});
+    if(has(g,'bets')&&p.bet!==null){const hit=p.bet===g.players.filter(q=>q.boom).length;if(hit)p.pts+=2;p.rep.push({k:'event',pts:hit?2:0,bet:p.bet});}
     if(has(g,'tidy')&&!p.boom&&whiteSum(p)<=4)e({ruby:1});
     if(has(g,'rainbow')&&new Set(p.pot.map(x=>x.c[0])).size>=4)e({pts:3});
     if(has(g,'longpour')&&p.pot.length>=8)e({pts:1,ruby:1});
@@ -268,7 +272,7 @@ function resolveShop(g){
 export function gemMoves(g,p,s={r:p.rubies,flask:p.flask,tube:p.tube,start:p.start}){if(s.r<2)return[];const f=isFinal(g),o=[];if(!f&&s.start<MAX_POS)o.push('pot');if(!f&&!s.flask)o.push('flask');if(g.cfg.tubes&&s.tube<12)o.push('tube');return o;}
 function endRound(g){
   g.hist.push(g.players.map(p=>p.pts));
-  for(const p of g.players){p.next=isFinal(g)?[]:p.pot.filter(x=>x.nx).sort((a,b)=>a.nx-b.nx).map(x=>x.c);for(const x of p.pot)if(isFinal(g)||!x.nx)p.bag.push(x.c);p.lastBowl=p.bowl||[];p.bag.push(...p.lastBowl);p.bowl=[];p.bag.sort();p.lastPot=p.pot;p.lastRep=p.rep;p.lastBoom=p.boom;p.lastScore=score(p);
+  for(const p of g.players){p.next=isFinal(g)?[]:p.pot.filter(x=>x.nx).sort((a,b)=>a.nx-b.nx).map(x=>x.c);for(const x of p.pot)if(isFinal(g)||!x.nx)p.bag.push(x.c);p.lastBowl=p.bowl||[];p.bag.push(...p.lastBowl);p.bowl=[];if(p.stash){p.bag.push(p.stash);p.stash=null;}p.bag.sort();p.lastPot=p.pot;p.lastRep=p.rep;p.lastBoom=p.boom;p.lastScore=score(p);
     if(p.tally){const t=p.tally;if(p.boom)t.fizz++;else if(whiteSum(p)===7)t.safe7++;t.best=Math.max(t.best,score(p));(t.log??=[]).push([score(p),p.boom?1:0]);t.die+=p.rep.filter(x=>x.k==='die').length;t.draws+=p.pot.length;t.white+=p.pot.filter(x=>x.c[0]==='w').length;t.rubies+=p.rep.reduce((n,x)=>n+(x.ruby||0),0);}p.pot=[];}
   if(isFinal(g)){
     for(const p of g.players){const v=Math.floor(p.rubies/2);p.pts+=v;p.rubies-=2*v;p.gemPts=v;}
@@ -318,6 +322,7 @@ function answer(g,p,a){
   const q=p.asks[0];if(!q||q.id!==a.id)return no('Question has gone');const v=a.v,done=()=>{p.asks.shift();return{ok:true};};
   switch(q.k){
     case'event':if(!q.opts.includes(v))return no('Pick one');
+      if(q.ev==='bets'){p.bet=+v;return done();}
       if(v==='oranges'){gain(g,p,'o1');gain(g,p,'o1');}if(v==='ruby')p.rubies++;if(v==='spaces')p.head=3;
       if(v==='clean'){p.rubies-=2;p.bag.splice(p.bag.indexOf('w1'),1);g.supply.w1++;}
       if(v==='b1'||v==='r1'){if(!give(g,p,v)){q.opts=q.opts.filter(o=>o!==v);return no('Sold out');}p.bag.splice(p.bag.indexOf('o1'),1);g.supply.o1++;}

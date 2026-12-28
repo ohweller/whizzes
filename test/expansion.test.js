@@ -11,7 +11,7 @@ const run=(g,i,cs)=>{load(g,i,cs);cs.forEach(()=>D(g,i));};
 const rest=g=>g.players.forEach((p,i)=>{if(p.st==='draw')S(g,i);});
 const rep=(g,i,k)=>g.players[i].rep.filter(x=>x.k===k);
 const bots=(g,upto,skip=[])=>{for(let k=0;k<500&&!upto(g);k++){const i=E.waitingOn(g).find(i=>!skip.includes(i));if(i===undefined)return;const r=E.act(g,i,decide(g,i,()=>.5));A.ok(r.ok,r.err);}};
-const all=g=>{const t={...g.supply};for(const p of g.players)for(const c of[...p.bag,...p.pot.map(x=>x.c),...p.aside,...(p.hold||[]),...(p.bowl||[]),...(p.next||[]),...p.asks.filter(q=>q.k==='peek').flatMap(q=>q.chips)])t[c]++;return t;};
+const all=g=>{const t={...g.supply};for(const p of g.players)for(const c of[...p.bag,...p.pot.map(x=>x.c),...p.aside,...(p.stash?[p.stash]:[]),...(p.hold||[]),...(p.bowl||[]),...(p.next||[]),...p.asks.filter(q=>q.k==='peek').flatMap(q=>q.chips)])t[c]++;return t;};
 
 test('base supply adds up to 216; 5 players and extras change it, 2 to 4 do not',()=>{const n=s=>Object.values(s).reduce((a,b)=>a+b,0);
   A.equal(n(SUPPLY),216);for(const k of[2,3,4])A.deepEqual(supplyFor(k,{books:{}}),SUPPLY);

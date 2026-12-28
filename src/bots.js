@@ -43,7 +43,7 @@ function baskets(g,p,money=p.coins,most=maxBuy(g)){const l=shopList(g).filter(x=
   const go=(i,basket,coins)=>{for(let j=i;j<l.length;j++){const{c,price}=l[j];if(price>coins||basket.some(x=>x[0]===c[0]))continue;const n=[...basket,c];r.push(n);if(n.length<most)go(j+1,n,coins-price);}};
   go(0,[],money);return r;}
 // ---- watching the rivals
-const ownBag=p=>[...p.bag,...p.pot.map(x=>x.c),...p.aside,...(p.bowl||[]),...(p.hold||[]),...(p.next||[])],count=(p,k)=>ownBag(p).filter(c=>c[0]===k).length;
+const ownBag=p=>[...p.bag,...(p.stash?[p.stash]:[]),...p.pot.map(x=>x.c),...p.aside,...(p.bowl||[]),...(p.hold||[]),...(p.next||[])],count=(p,k)=>ownBag(p).filter(c=>c[0]===k).length;
 // My blacks against each neighbour's: 0 behind both, 1 level with one, 2 ahead of one, 3 level with both, 4 ahead of one and level with one, 5 ahead of both.
 function blackKeeps(g,p){const P=g.players,n=P.length,m=count(p,'k'),q=[1,n-1].map(d=>count(P[(p.id+d)%n],'k')),a=q.filter(x=>m>x).length,e=q.filter(x=>m===x).length;
   return BLACKS[n===2?'two':'more'][Math.min(2,m)][a===2?5:a?(e?4:2):e===2?3:e];}
@@ -75,7 +75,7 @@ export function decide(g,i,rand=Math.random,level){
   const p=g.players[i],lv=levelOf(level||p.bot),q=p.asks[0];
   if(q){const A=v=>({t:'answer',id:q.id,v});
     switch(q.k){
-      case'event':{const o=q.opts;if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
+      case'event':{const o=q.opts;if(q.ev==='bets')return A(String(Math.max(0,Math.min(o.length-1,Math.round(g.players.length*.3+rand()-.5)))));if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
       case'peek':{let best=null,bv=0;q.chips.forEach((c,j)=>{const f=wouldFizzle(g,p,c);if(f)return;let v=moveOf(g,p,c)-(c[0]==='w'?val(c)*1.6:0)+(c[0]!=='w'?1:0);if(v>bv){bv=v;best=j;}});return A(best);}
       case'putback':return A(true);
       case'aside':return A(q.chips.map(()=>'pot'));
