@@ -11,7 +11,7 @@ import {HOWTO,RULES,fill} from './rules.js';
 import {tipsUI} from './tips.js';
 import {COLORS,cleanTag,makeLook,wear} from './badge.js';
 import {cleanName} from './room.js';
-export const VERSION='0.9.7';
+export const VERSION='0.9.8';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -104,18 +104,21 @@ function fuseHTML(g,m,note){const h=E.heat(g,m),L=E.limit(g,m),room=L-h,out=m.st
   return`<div class="fuse ${m.boom?'over':room<=1?'hot':room<=3?'warm':''}"><div class="fz">${m.boom?`<span><b>${h}</b> ${h===1?'white':'whites'}, <b>${h-L}</b> over</span><em>Your pot fizzled</em>`:`<span><b>${h}</b> of ${L} whites</span><em class="${!out&&E.fizzleChance(g,m)>0?'risk':''}">${out?'You stopped in time':riskText(g,m)}</em>`}</div><div class="pips" aria-hidden="true">${Array.from({length:Math.max(L,h)},(_,i)=>`<i class="${i<h?'on':''} ${i>=L?'ov':''}"></i>`).join('')}</div>${note?`<p>${esc(note)}</p>`:''}</div>`;}
 // The whole pot, newest chip first and larger. Tap it to see every chip.
 const potHTML=(g,m)=>{const n=m.pot.length;return`<button class="chips" data-a="bagall" aria-label="Your pot, ${plural(n,'chip')}, newest first">${n?m.pot.map((x,i)=>[x,i]).reverse().map(([x,i],j)=>`<span class="cb ${j?'':'newest'}" data-k="p${g.round}-${i}-${x.c}">${chip(x.c,j?30:42)}</span>`).join(''):'<span class="empty">Your pot is empty. Draw your first chip.</span>'}</button>`;};
+// Chips kept beside the pot. Same chips share one button, so the row stays short.
+const sideHTML=(g,m)=>{const row=(label,L,f)=>L.length?`<div class="side"><span>${label}</span>${[...new Set(L)].sort().map(c=>f(c,L.indexOf(c),L.filter(x=>x===c).length)).join('')}</div>`:'',can=m.st==='draw'&&!m.ready&&!m.asks.length,x=n=>n>1?`<i>×${n}</i>`:'';
+  return row('Saved',m.aside,(c,i,n)=>can?`<button data-a="rebag:${i}" aria-label="Put your saved ${cname(c)} back in your bag">${chip(c,28)}${x(n)}<b>To bag</b></button>`:`<em>${chip(c,28)}${x(n)}</em>`);};
 const SHAKE='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8.500 8.500 0 0 1 15-2M20 15a8.500 8.500 0 0 1-15 2M19.500 2.500V7H15M4.500 21.500V17H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const held=()=>busy||(S.net&&F.pend);
 function drawView(){const busy=held(),g=S.g,m=me(),hide=E.potsHidden(g)&&g.players.some(p=>p.st==='draw'),sp=E.score(m),T=TRACK[sp],out=m.st!=='draw',ff=E.canFlask(g,m);
   rollTo(S.anim?.k==='shake'?(cam??sp):sp);const waitMe=!S.net&&!out&&g.phase==='draw'&&others(g).every(p=>p.st!=='draw'||p.ready);
-  const note=m.boom?'':m.shield&&!out?`Shielded for ${plural(m.shield,'draw')}`:m.dbl?'Next chip moves double':m.aside.length?`Saved: ${m.aside.map(cname).join(', ')}`:'';
+  const note=m.boom?'':m.shield&&!out?`Shielded for ${plural(m.shield,'draw')}`:m.dbl?'Next chip moves double':'';
   const t=(a,i,l,c='',x='')=>`<button class="tool ${c}" data-a="${a}" ${x}>${i}<span>${l}</span></button>`;
   const pay=`${coin(T.coins)}${star(T.pts)}${T.ruby?gem(1):''}`;
   return`<div class="play"><div class="scene">${map()}
   ${barHTML(g,m)}
   ${waitMe?`<div class="wait">Everyone is waiting for you</div>`:''}</div>
   <div class="panel">${evHTML(g)}<div class="rivals n${g.players.length-1}">${others(g).map(p=>rival(g,p,hide)).join('')}</div>
-  ${fuseHTML(g,m,note)}${C.strip()}${potHTML(g,m)}
+  ${fuseHTML(g,m,note)}${C.strip()}${sideHTML(g,m)}${potHTML(g,m)}
   <div class="cta">${out||m.ready?`<div class="hold"><span>${m.ready?'Waiting for the others to choose':m.boom?'Watching the others':'Safe. Watching the others'}</span>${m.ready||m.boom?'':`<span class="pay">${pay}</span>`}</div>`:`<button class="btn stop" data-a="stop" ${busy?'aria-disabled="true"':''}><b>Stop</b><span class="pay">${pay}</span></button><button class="btn go" data-a="draw" ${!m.bag.length?'disabled':busy?'aria-disabled="true"':''}><b>Draw</b></button>`}</div>
   <div class="tools">${seeBag(m)}${ff?t('flask',ic('flask'),'Undo white','fl'):t('flaskinfo',ic('flask'),m.flask?'Flask':'Empty',m.flask?'':'off')}${t('shake',SHAKE,'Shake','',out||m.ready||busy||m.bag.length<2?'disabled':'')}${t('guide',ic('book'),'Rules')}</div>
   ${S.anim?animView():''}</div></div>`;}
@@ -180,6 +183,7 @@ function askView(q){const m=me(),g=S.g,A=(v,t,c='',x='')=>btn('ans:'+encodeURICo
     case'start':{const t=TUBES[m.tube+1];return sheet('Move which one?',`<div class="two"><button data-a="ans:%22pot%22">${ic('flag')}<b>Start space</b><span>${E.isFinal(g)?'No use in the last round':`${m.start} to ${m.start+1}, for good`}</span></button>${!t?'':`<button data-a="ans:%22tube%22">${t.ruby?ic('ruby'):t.pts?ic('star'):chip(t.chip,40)}<b>Next tube</b><span>Gain ${t.ruby?'a ruby':t.pts?plural(t.pts,'point'):'a '+cname(t.chip)}</span></button>`}</div>${tubesView(m)}`,L);}
     case'pick':return sheet('Free chip',`<p class="lead">Pick one for your bag.</p><div class="picks">${q.opts.map(c=>`<button class="pk" data-a="ans:${encodeURIComponent(JSON.stringify(c))}">${chip(c,58)}<b>${COLOURS[c[0]].colour} ${c[1]}</b></button>`).join('')}</div>`,L);
     case'boost':return sheet('Cheap start boost',`<p class="lead">Pay 1 ruby to move your start up 1. You have ${plural(m.rubies,'ruby')}.</p>`,{...L,foot:Array.from({length:q.max},(_,i)=>A(i+1,`Pay ${i+1}`,'go')).join('')+A(0,'No thanks')});
+    case'prize':return sheet('Pick your purple prize',`<p class="lead">You have 3 or more purples, so you can take either one.</p><div class="two"><button data-a="ans:%22start%22">${ic('flag')}<b>2 points</b><span>and your start up 1${g.cfg.tubes&&m.tube<12?', or a tube':''}</span></button><button data-a="ans:%22ruby%22">${ic('ruby')}<b>1 point</b><span>and a ruby</span></button></div>`,L);
     case'trade':return sheet('Trade purples?',`<p class="lead">Traded chips are gone for good.</p>${[['1','a black 1, 1 point, 1 ruby'],['2','a green 1, a blue 2, 3 points, start up 1'],['3','a yellow 4, 6 points, 1 ruby, start up 2']].slice(0,q.max).map(([n,t])=>`<button class="row" data-a="ans:${n}">${chip('p1',40)}<span class="tx"><b>Give ${n}</b><span>Gain ${t}</span></span></button>`).join('')}`,{...L,foot:A(0,'Keep them','dark')});
     case'upgrade':return sheet('Upgrade a chip',q.opts.map((o,i)=>`<button class="row up" data-a="ans:${i}">${chip(o[0],44)}<b>becomes</b>${chip(o[1],44)}</button>`).join(''),{...L,foot:A(null,'No thanks','dark')});
   }return'';}
@@ -190,15 +194,15 @@ function startCard(m){const at=E.base(m);if(!at)return'';return`<div class="star
 function introView(){const g=S.g,m=me(),q=m.asks[0]?.k==='event'?m.asks[0]:null,e=g.event&&EVENTS[g.event],news=[g.round===UNLOCK.y?'Yellow chips are now on sale.':'',g.round===UNLOCK.p?'Purple chips are now on sale.':'',g.round===6?'Everyone gets one more white 1.':'',E.isFinal(g)?'Everyone reveals each draw together. There is no more shopping: every 5 coins and every 2 rubies become a point.':g.round===g.cfg.rounds-1?'Next round is the last, so this is your final trip to the stall.':'',...m.rep.map(r=>r.k==='gain'?`You gain a ${cname(r.chip)}.`:'')].filter(Boolean);
   return sheet(E.isFinal(g)?'Last round!':`Round ${g.round} of ${g.cfg.rounds}`,`${e?`<div class="evc"><small>${e.kind==='now'?'Happens now':'All round'}</small><h3 class="disp">${e.t}</h3><p>${e.d}</p></div>`:''}${startCard(m)}${news.map(n=>`<p class="news">${n}</p>`).join('')}`,{lock:true,key:'in'+g.round,c:'mid',foot:q?q.opts.map((o,i)=>btn('ans:'+encodeURIComponent(JSON.stringify(o)),EVT[o],i?'':'go')).join(''):btn('begin','Start brewing','go')});}
 const DIEF={pt1:'1 point',pt2:'2 points',ruby:'a ruby',start:'start up 1',orange:'a pumpkin'};
-function repLines(p,rep,boom){const L=[];for(const r of rep){const n=[r.pts?plural(r.pts,'point'):'',r.ruby?(r.ruby>1?r.ruby+' rubies':'a ruby'):'',r.start?`start up ${r.start}`:''].filter(Boolean).join(', ');
-  if(r.k==='die')L.push(['Bonus die',DIEF[r.f]]);if(r.k==='black')L.push(['Black chips',n]);if(r.k==='green')L.push(['Green chips',n]);if(r.k==='purple')L.push(['Purple chips',n]);if(r.k==='leap')L.push(['Green leap',`${r.m} spaces`]);if(r.k==='space')L.push(['Ruby space','a ruby']);if(r.k==='event')L.push(['Event',n]);if(r.k==='gain')L.push(['Free chip',cname(r.chip)]);if(r.k==='none')L.push(['None left',cname(r.chip)]);if(r.k==='boost')L.push(['Start boost',`up ${r.n}`]);if(r.k==='tube')L.push(['Tube '+r.n,(t=>t.ruby?'a ruby':t.pts?plural(t.pts,'point'):cname(t.chip))(TUBES[r.n])]);if(r.k==='score')L.push(['Pot',plural(r.pts,'point')]);if(r.k==='coins')L.push(['Coins',plural(r.pts,'point')]);}
+function repLines(p,rep,boom,sp){const L=[];for(const r of rep){const n=[r.pts?plural(r.pts,'point'):'',r.ruby?(r.ruby>1?r.ruby+' rubies':'a ruby'):'',r.start?`start up ${r.start}`:''].filter(Boolean).join(', ');
+  if(r.k==='die')L.push(['Bonus die',DIEF[r.f]]);if(r.k==='black')L.push(['Black chips',n]);if(r.k==='green')L.push(['Green chips',n]);if(r.k==='purple')L.push(['Purple chips',n]);if(r.k==='leap')L.push(['Green leap',`${r.m} spaces`]);if(r.k==='space')L.push([sp?`Ruby on space ${sp}`:'Ruby space','a ruby']);if(r.k==='event')L.push(['Event',n]);if(r.k==='gain')L.push(['Free chip',cname(r.chip)]);if(r.k==='none')L.push(['None left',cname(r.chip)]);if(r.k==='boost')L.push(['Start boost',`up ${r.n}`]);if(r.k==='tube')L.push(['Tube '+r.n,(t=>t.ruby?'a ruby':t.pts?plural(t.pts,'point'):cname(t.chip))(TUBES[r.n])]);if(r.k==='score')L.push(['Pot',plural(r.pts,'point')]);if(r.k==='coins')L.push(['Coins',plural(r.pts,'point')]);}
   return L;}
 function resNeed(){const g=S.g;return ['shop','gems','over'].includes(g.phase)?g.round:g.round-1;}
 // Each player's total after round r and what that round added.
 function roundSum(g,p,r,live){const tot=live?p.pts:g.hist[r-1]?.[p.id]??p.pts;return{tot,gain:tot-(g.hist[r-2]?.[p.id]||0)};}
 const rubiesIn=rep=>rep.reduce((a,x)=>{const t=x.k==='tube'?TUBES[x.n]:x.k==='die'&&x.f==='ruby'?{ruby:1}:x;return a+(+t.ruby||0);},0);
 const plus=n=>n>0?'+'+n:String(n);
-function myResult(g,M,r,live){const{tot,gain}=roundSum(g,M.p,r,live),rb=rubiesIn(M.rep),L=repLines(M.p,M.rep,M.boom),shop=live&&!E.isFinal(g),big=(i,v,w,x)=>`<div>${ic(i)}<b>${v}</b><span>${w}</span><small>${x}</small></div>`;
+function myResult(g,M,r,live){const{tot,gain}=roundSum(g,M.p,r,live),rb=rubiesIn(M.rep),L=repLines(M.p,M.rep,M.boom,M.s),shop=live&&!E.isFinal(g),big=(i,v,w,x)=>`<div>${ic(i)}<b>${v}</b><span>${w}</span><small>${x}</small></div>`;
   return`<section class="res1 ${M.boom?'bad':''}"><p>${M.boom?`Fizzled on space ${M.s}`+(live?`: ${overBy(g,M.p)}`:''):`Stopped safely on space ${M.s}`}</p><div class="got">${big('star',plus(gain),gain===1?'point':'points',`${tot} in total`)}${big('ruby',plus(rb),rb===1?'ruby':'rubies',live?`${M.p.rubies} in total`:'this round')}${shop?big('coin',M.p.coins||0,'coins','to spend'):''}</div>${L.length?`<ul>${L.map(([a,b])=>`<li><span>${a}</span><b>${b}</b></li>`).join('')}</ul>`:''}</section>`;}
 function rankRow(g,x,r,live,i){const{tot,gain}=roundSum(g,x.p,r,live),rb=rubiesIn(x.rep),up=x.rep.reduce((a,l)=>a+(l.start||0)+(l.k==='die'&&l.f==='start'?1:0),0),ex=[rb?plural(rb,'ruby'):'',up?`start up ${up}`:'',...x.rep.filter(l=>l.chip&&l.k==='gain').map(l=>cname(l.chip))].filter(Boolean);
   return`<li class="${x.p.id===mi()?'me':''}">${dot(x.p)}<span class="who"><b>${esc(x.p.name)}</b><small class="${x.boom?'bad':''}">${x.boom?'Fizzled on':'Space'} ${x.s}${ex.length?`, ${ex.join(', ')}`:''}</small></span><em>${plus(gain)}</em><span class="pt ${i?'':'first'}">${star(tot)}</span></li>`;}
@@ -275,7 +279,7 @@ function render(){wearLook(set);const v={friends:F.joinView,room:F.lobbyView,hom
     if(sh)f($('.sheet'));else if(!first&&(document.activeElement===document.body||!document.activeElement))f(opener&&document.querySelector(`[data-a="${CSS.escape(opener)}"]`)||$('[data-a=draw]'));}
   fxSync(S,set,S.g&&me(),S.g&&resNeed());}
 /* play */
-const REV=(g,p,c,before)=>{const at=p.pos-before;if(g.phase==='over')p={...p,pot:p.lastPot};if(p.boom)return['Fizzled',overBy(g,p)];if(c[0]==='r'&&p.aside.includes(c)&&E.book(g,'r')===2)return['Saved','Use it after you stop'];return[`+${at}`,c[0]==='w'?`Whites ${E.heat(g,p)} of ${E.limit(g,p)}`:`${COLOURS[c[0]].colour} ${c[1]}`];};
+const REV=(g,p,c,before)=>{const at=p.pos-before;if(g.phase==='over')p={...p,pot:p.lastPot};if(p.boom)return['Fizzled',overBy(g,p)];if(c[0]==='r'&&p.aside.includes(c)&&E.book(g,'r')===2)return['Saved','Use it after you stop'];const v=E.book(g,'b'),hit=c[0]==='b'&&(v===3||v===4)&&TRACK[p.pos]?.ruby;if(hit)return[`+${at}`,v===3?`Blue sits on ruby space ${p.pos}: 1 ruby`:`Blue sits on ruby space ${p.pos}: ${plural(+c[1],'point')}`];return[`+${at}`,c[0]==='w'?`Whites ${E.heat(g,p)} of ${E.limit(g,p)}`:`${COLOURS[c[0]].colour} ${c[1]}`];};
 let animT=0,wasWaiting=false;
 function reveal(c,before,then){const g=S.g,p=me(),[t,s]=REV(g,p,c,before);S.anim={k:'chip',c,t,s,boom:p.boom,n:(p.drawN||0)+'-'+g.n};$('#live').textContent=`${COLOURS[c[0]].colour} ${c[1]}. ${t} ${s}`;
   buzz(p.boom?[90,50,180]:c[0]==='w'?35:15);
@@ -309,6 +313,7 @@ const ACT={
   start(){begin();},again(){if(S.net){F.room.start(S.g.cfg);return;}begin();},close(){S.sheet=null;},back(){S.sheet={k:'guide'};},menu(){S.sheet={k:'menu'};},guide(){S.sheet={k:'guide'};},bag(){S.sheet={k:'bag'};},pl(i){S.sheet={k:'pl',i:+i};},bagall(){S.sheet={k:'rival',i:mi()};},event(){S.sheet={k:'event'};},track(){S.sheet={k:'track'};},flaskinfo(){S.sheet={k:'flask'};},rival(i){S.sheet={k:'rival',i:+i};},chip(c){S.sheet={k:'chip',c,back:S.sheet?.k==='guide'};},
   motion(v){set.motion=v;keep();},spot(i){tapPlace(+i);},look(k,v){setLook(set,k,v);keep();},tog(k){if(k in set)set[k]=!set[k];else if(k.startsWith('tw-')){k=k.slice(3);cfg.twists={...cfg.twists,[k]:!cfg.twists[k]};}else cfg[k]=!cfg[k];keep();},
   n(v){cfg.n=+v;keep();},rounds(v){cfg.rounds=+v;keep();},lvl(i){S.sheet={k:'bot',solo:+i,lv:cfg.rivals[i]};},preset(n){for(const k of VARIED)cfg.books[k]=+n||1+Math.floor(Math.random()*4);keep();},ver(c){S.sheet={k:'ver',c};},setver(k,v){cfg.books[k]=+v;S.sheet=null;keep();},
+  rebag(i){const c=me().aside[+i];if(held()||!c||!doAct({t:'rebag',i:+i}))return;fx.play('bag');toast(`${COLOURS[c[0]].colour} ${c[1]} is back in your bag`);},
   begin(){S.intro=S.g.round;save();},draw(){S.sheet=null;const m=me();if(set.check&&!busy&&S.g.phase==='draw'&&m.st==='draw'&&!(m.shield>0)&&S.risk!==S.g.round&&E.fizzleChance(S.g,m)>=.5){S.risk=S.g.round;S.sheet={k:'sure',w:'risk'};return;}humanDraw();},drawyes(){S.sheet=null;humanDraw();},stop(){const m=me();if(set.check&&!busy&&m.bag.length&&m.pos<52&&E.fizzleChance(S.g,m)===0){S.sheet={k:'sure',w:'stop'};return;}ACT.stopyes();},
   stopyes(){S.sheet=null;if(busy)return;doAct({t:'stop'});},flask(){if(S.anim?.k==='shake')return;if(E.canFlask(S.g,me()))fx.play('flask');if(doAct({t:'flask'})){toast('White put back');}},
   ans(v){const q=me().asks[0];if(!q)return;const before=me().pos,n=me().pot.length;if(doAct({t:'answer',id:q.id,v:JSON.parse(decodeURIComponent(v))})){S.asidePick={};if(q.k==='event')S.intro=S.g.round;if(!S.net&&q.k==='peek'&&v!=='null'){busy=true;reveal(q.chips[+v],before);}save();}},aside(i,v){S.asidePick={...S.asidePick,[i]:v};},
@@ -317,7 +322,7 @@ const ACT={
   plan(k){S.plan=[...S.plan,k];fx.play('pick');},unplan(){S.plan=S.plan.slice(0,-1);},gems(){if(doAct({t:'gems',plan:S.plan}))S.plan=[];}
 };
 // A second tap meant for the last screen must not press whatever has just appeared under the finger.
-const GUARD=new Set(['draw','stop','flask','shake','ans','begin','seen','buy','gems','again','homeover']);
+const GUARD=new Set(['rebag','draw','stop','flask','shake','ans','begin','seen','buy','gems','again','homeover']);
 // Friends rooms: every change from any phone comes through here, including the answer to my own move.
 const F=friends({solo:i=>({name:rname(i),set(n,lv){cfg.names={...cfg.names,[i]:n};cfg.rivals[i]=lv;keep();},taken:n=>[set.name,...[0,1,2].filter(j=>j!==i).map(rname)].includes(n)}),sheet,store,esc,btn,ic,set,cfg:gameCfg,toast,render:()=>render(),VERSION,S,waitingOn:E.waitingOn,face,iconRow,look:myLook,unstick:()=>F0(),
   nudge:ago=>{if(S.net&&busy&&S.anim?.k==='shake'&&!F.pend&&ago>1500)F0();},

@@ -176,6 +176,10 @@ function bump(g,p,w){
   if(w==='pot'||p.tube>=12){p.start=Math.min(MAX_POS,p.start+1);return;}
   p.tube++;const t=TUBES[p.tube];if(t.ruby)p.rubies++;if(t.pts)p.pts+=t.pts;if(t.chip)gain(g,p,t.chip);p.rep.push({k:'tube',n:p.tube});
 }
+const PRIZE=[0,{pts:1},{pts:1,ruby:1},{pts:2,start:1}]; // purple 1: for 1, 2, and 3 or more
+function purplePrize(g,p,n){const v=PRIZE[n];p.pts+=v.pts;p.rubies+=v.ruby||0;p.rep.push({k:'purple',...v});if(v.start)moveStart(g,p,1);}
+// In the last round a start move is only worth something as a tube. Without one, the smaller prize can never come out ahead.
+const prizeChoice=(g,p)=>!isFinal(g)||g.cfg.tubes&&p.tube<12;
 function rollDie(g,p){const f=DIE[rnd(g,table(g),6)];p.rep.push({k:'die',f});
   if(f==='pt1')p.pts++;if(f==='pt2')p.pts+=2;if(f==='ruby')p.rubies++;if(f==='orange')gain(g,p,'o1');if(f==='start')moveStart(g,p,1);}
 function scoreStep(g){
@@ -208,7 +212,7 @@ function scoreStep(g){
   }
   if(s===3)for(const p of order){ // purple
     const b=book(g,'p'),q=p.pot.filter(isK('p')),m=q.length;if(!m)continue;
-    if(b===1){const v=m>=3?{pts:2,start:1}:m===2?{pts:1,ruby:1}:{pts:1};p.pts+=v.pts;if(v.ruby)p.rubies++;p.rep.push({k:'purple',...v});if(v.start)moveStart(g,p,1);}
+    if(b===1){if(m>=3&&prizeChoice(g,p))ask(g,p,{k:'prize'});else purplePrize(g,p,Math.min(3,m));}
     if(b===2){const own=q.filter(x=>!x.as).length;if(own)ask(g,p,{k:'trade',max:Math.min(3,own)});}
     if(b===3){const v=sum(q.map(x=>Math.min(3,Math.floor(TRACK[x.at].coins/10))));if(v){p.pts+=v;p.rep.push({k:'purple',pts:v});}}
     if(b===4){const o=upgrades(g,p,m);if(o.length&&!isFinal(g))ask(g,p,{k:'upgrade',opts:o});}
@@ -284,6 +288,7 @@ function act1(g,i,a){
     if(p.st!=='draw')return no('You have finished');
     if(a.t==='flask'){if(!canFlask(g,p))return no('Flask not usable now');if(p.bowl?.length)putBack(g,p,p.bowl.pop());else{const x=p.pot.pop();putBack(g,p,x.c);p.pos=x.from;p.dbl=!!x.d;}p.flask=false;p.fresh=false;p.placed--;g.n++;return{ok:true};}
     if(a.t==='use'){if(p.ready)return no('Waiting for the others');if(!Number.isInteger(a.i)||!p.hold?.[a.i])return no('No such chip');useHeld(g,p,a.i);g.n++;flow(g);return{ok:true};}
+    if(a.t==='rebag'){if(p.ready)return no('Waiting for the others');if(book(g,'r')!==2||!Number.isInteger(a.i)||!p.aside[a.i])return no('No such chip');putBack(g,p,p.aside.splice(a.i,1)[0]);g.n++;return{ok:true};}
     if(a.t==='shake'){if(p.ready)return no('Waiting for the others');if(p.bag.length<2)return no('Nothing to shake');shuffleBag(g,p);g.n++;return{ok:true};}
     if(a.t==='draw'||a.t==='stop'){
       if(a.t==='draw'&&!p.bag.length)return no('Your bag is empty');
@@ -323,6 +328,7 @@ function answer(g,p,a){
     case'start':if(v!=='pot'&&v!=='tube')return no('Pick one');{p.asks.shift();const r=p.rubies;bump(g,p,v);tubesFull(g,p);if(g.phase==='gems'&&p.rubies>r)p.rdone=!gemMoves(g,p).length;return{ok:true};}
     case'pick':if(!q.opts.includes(v))return no('Pick one');if(!give(g,p,v)){const o=q.opts.filter(c=>g.supply[c]);if(gain(g,p,o[0]||v))p.rep.push({k:'gain',chip:o[0]});}else p.rep.push({k:'gain',chip:v});return done();
     case'boost':{if(!Number.isInteger(v)||v<0||v>q.max)return no('Bad number');p.asks.shift();p.rubies-=v;if(v)p.rep.push({k:'boost',n:v});moveStart(g,p,v);return{ok:true};}
+    case'prize':if(v!=='start'&&v!=='ruby')return no('Pick one');p.asks.shift();purplePrize(g,p,v==='start'?3:2);return{ok:true};
     case'trade':{if(!Number.isInteger(v)||v<0||v>q.max)return no('Bad number');p.asks.shift();if(!v)return{ok:true};
       for(let i=0;i<v;i++){let j=p.pot.findIndex(x=>x.c==='p1'&&!x.nx);if(j<0)j=p.pot.findIndex(x=>x.c==='p1');p.pot.splice(j,1);g.supply.p1++;}
       const R=[0,{c:['k1'],pts:1,ruby:1,s:0},{c:['g1','b2'],pts:3,ruby:0,s:1},{c:['y4'],pts:6,ruby:1,s:2}][v];

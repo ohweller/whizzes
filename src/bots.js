@@ -82,6 +82,8 @@ export function decide(g,i,rand=Math.random,level){
       case'start':{const t=TUBES[p.tube+1];const tv=!t?-1:t.pts||(t.ruby?wGem(g):t.chip?chipV(g,t.chip):0);return A(tv+.25*left(g)*(p.tube>5?1:.3)>wStart(g)?'tube':'pot');}
       case'pick':return A([...q.opts].sort((a,b)=>chipV(g,b)-chipV(g,a))[0]);
       case'boost':return A(g.cfg.tubes||left(g)>=2?q.max:0);
+      // The start move is nearly always worth more. A ruby wins only when it pays for the flask late in the game, or the start cannot move.
+      case'prize':{const r=p.rubies+(TRACK[score(p)].ruby?1:0);return A(p.start>=52&&!g.cfg.tubes||r===1&&!p.flask&&left(g)>0&&left(g)<3?'ruby':'start');}
       case'trade':return A(isFinal(g)?q.max:q.max>=2||left(g)<=2?q.max:0);
       case'upgrade':{const o=q.opts.map((x,j)=>[chipV(g,x[1])-chipV(g,x[0]),j]).filter(([,j])=>g.supply[q.opts[j][1]]>0).sort((a,b)=>b[0]-a[0])[0];return A(o?o[1]:null);}
       case'next':{const o=q.opts.filter(c=>c[0]!=='w').sort((a,b)=>val(b)-val(a)||chipV(g,b)-chipV(g,a));return A(o[0]??null);}
@@ -91,6 +93,7 @@ export function decide(g,i,rand=Math.random,level){
       case'spend':return A(shop(g,p,lv,rand,q.coins,2));
       case'fizzle':return A(Array.isArray(lv.fizzle)?now(g,lv.fizzle):q.pts>=q.coins*wCoin(g)?'points':'shop');
     }}
+  // Bots never put a saved red (red 2) back mid-round: drawing it again only saves it again, so it can move no further and makes no other draw safer.
   if(g.phase==='draw'){
     if(p.st!=='draw'||p.ready)return null;
     const u=useNow(g,p);if(u>=0)return{t:'use',i:u};

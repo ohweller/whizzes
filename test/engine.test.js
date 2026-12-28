@@ -39,13 +39,13 @@ test('green versions',()=>{let g=B('g',1);run(g,0,['g1','g1','o1']);rest(g);A.eq
   g=B('g',2);run(g,0,['g2','g1']);rest(g);A.equal(g.players[0].asks[0].k,'pick');N(g,0,'r1');A.ok(g.players[0].bag.includes('r1'));
   g=B('g',3);run(g,0,['g4','w3','w3','w1']);const x=g.players[0].pos;S(g,0);rest(g);A.equal(g.players[0].pos,x+4);
   g=B('g',4);g.players[0].rubies=3;run(g,0,['g1','g1']);rest(g);A.equal(g.players[0].asks[0].max,2);const s=g.players[0].start;N(g,0,2);A.equal(g.players[0].start,s+2);});
-test('purple versions',()=>{let g=B('p',1);run(g,1,['g4','g4']);run(g,0,['p1','p1','p1']);rest(g);A.deepEqual(rep(g,0,'purple')[0],{k:'purple',pts:2,start:1});A.equal(g.players[0].start,1);
+test('purple versions',()=>{let g=B('p',1);run(g,1,['g4','g4']);run(g,0,['p1','p1','p1']);rest(g);N(g,0,'start');A.deepEqual(rep(g,0,'purple')[0],{k:'purple',pts:2,start:1});A.equal(g.players[0].start,1);
   g=B('p',2);run(g,1,['g4','g4']);run(g,0,['p1','p1','p1']);rest(g);const b=g.players[0].pts;N(g,0,3);A.equal(g.players[0].start,2);A.ok(g.players[0].pts>=b+6);A.ok(g.players[0].bag.includes('y4'));A.equal(g.players[0].pot.length,0);
   g=B('p',3);run(g,0,['p1','g4','g4','p1','g4','g4','g4','g4','p1']);rest(g);A.equal(rep(g,0,'purple')[0].pts,1+2);
   g=B('p',4);run(g,0,['p1','p1','p1','r1']);rest(g);A.ok(g.players[0].asks[0].opts.some(o=>o[1]==='r4'));});
 test('black with 2 and with 3+ players',()=>{let g=mk({n:2});run(g,0,['k1']);run(g,1,['k1','g4']);rest(g);A.equal(rep(g,0,'black')[0].ruby,0);A.equal(rep(g,1,'black')[0].ruby,0);
   g=mk({n:4});run(g,0,['k1','k1']);run(g,1,['k1']);run(g,3,['k1','k1']);rest(g);A.equal(rep(g,0,'black')[0].ruby,0);A.equal(rep(g,1,'black')[0].ruby,0);A.equal(rep(g,2,'black').length,0);});
-test('tubes: choose where each start move goes',()=>{const g=mk({tubes:true,books:{p:1}});run(g,1,['g4','g4']);run(g,0,['p1','p1','p1']);rest(g);for(const p of g.players)while(p.asks.length&&p.id!==0)E.act(g,p.id,decide(g,p.id));N(g,0,'tube');A.equal(g.players[0].tube,1);A.equal(g.players[0].start,0);});
+test('tubes: choose where each start move goes',()=>{const g=mk({tubes:true,books:{p:1}});run(g,1,['g4','g4']);run(g,0,['p1','p1','p1']);rest(g);for(const p of g.players)while(p.asks.length&&p.id!==0)E.act(g,p.id,decide(g,p.id));N(g,0,'start');N(g,0,'tube');A.equal(g.players[0].tube,1);A.equal(g.players[0].start,0);});
 test('pot end is capped at 15 points and 35 coins',()=>{const g=mk();g.players[0].pos=50;run(g,0,['g4']);A.equal(g.players[0].pos,52);A.equal(E.score(g.players[0]),53);});
 test('final round reveals together',()=>{const g=mk({rounds:1});D(g,0);A.equal(g.players[0].pot.length,0);D(g,1);A.equal(g.players[0].pot.length,0);S(g,2);A.equal(g.players[0].placed,1);A.equal(g.players[1].placed,1);A.equal(g.players[2].st,'out');});
 const play=(o)=>{const g=E.newGame(o);let k=0;while(g.phase!=='over'){A.ok(k++<6000,'stuck '+g.phase);const w=E.waitingOn(g);A.ok(w.length,'nobody to wait for in '+g.phase);const i=w[k%w.length];const a=decide(g,i,Math.random);A.ok(a,'no move');const r=E.act(g,i,a);A.ok(r.ok,JSON.stringify([a,r,g.phase]));
