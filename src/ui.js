@@ -6,7 +6,7 @@ import {friends} from './friends.js';
 import {DEFS} from './icons.js';
 import {land,front,cabin,homeArt,overArt,bagTop,scenery,placeName,tapPlace} from './scene.js';
 import {HOWTO,RULES,fill} from './rules.js';
-export const VERSION='0.9.3';
+export const VERSION='0.9.4';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const PC=['#945A05','#2F6B52','#6A4C9C','#B5432A','#2B6C93'];
