@@ -85,7 +85,9 @@ export function hint(real,i){
     return null;
   }
   if(g.phase==='draw'&&p.st==='draw'&&!p.ready){
-    const o=drawOdds(g,p);
+    const o=drawOdds(g,p),h=p.hold||[],safe=h.find(c=>!E.wouldFizzle(g,p,c));
+    if(safe)return{b:`Use the ${chipName(safe)}`,t:'It has to go in, and it is safe now'};
+    if(h.length&&p.bag.length&&!o.full)return{b:'Draw',t:'Your held white will fizzle you anyway, so go further first'};
     if(!p.bag.length||o.full)return{b:'Stop',t:o.full?'You are at the top of the road':'Your bag is empty'};
     if(E.canFlask(g,p)&&o.fizz&&val(E.lastPlaced(p))>=2&&g.round>=6)return{b:'Use your flask',t:`Put that ${chipName(E.lastPlaced(p))} back`};
     return{b:o.go?'Draw':'Stop',t:oddsText(o)};
@@ -107,7 +109,7 @@ export function warn(real,i,a){
   }
   if(g.phase==='draw'&&p.st==='draw'&&!q){
     const o=drawOdds(g,p);
-    if(a.t==='draw'&&!o.go&&(o.fizz>=.5||o.fizz>=.25&&o.gain<=LINE(g)-.5))return{t:'Risky draw!',d:sentence(o)};
+    if(a.t==='draw'&&!p.hold?.length&&!o.go&&(o.fizz>=.5||o.fizz>=.25&&o.gain<=LINE(g)-.5))return{t:'Risky draw!',d:sentence(o)};
     if(a.t==='stop'&&p.bag.length&&!o.full&&o.go){if(!o.fizz)return{t:'Stop already?',d:`${o.shield?'You are shielded':'Nothing left in your bag can fizzle you'}, so one more draw is safe.`};if(o.gain>=1)return{t:'Stop already?',d:sentence(o)};}
     return null;
   }

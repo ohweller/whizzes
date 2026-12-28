@@ -75,7 +75,7 @@ export const SET_NAMES = {1:'First Fair',2:'Second Helping',3:'High Hopes',4:'Gr
 // Extra rules, all off unless chosen. Each key is a switch in the game's cfg.
 export const EXTRAS = {
   big:{t:'Big Pumpkins',d:'A pumpkin worth 6 is on sale for 22 coins.'},
-  overflow:{t:'Overflow Bowl',d:'Pot full? Keep drawing. Extra chips go in a bowl, and half their total is added to your points, rounded down. They do nothing else, but whites still count.'}
+  overflow:{t:'The big pot',d:'Reached the end? Keep drawing. Extra chips go in the big pot. Half their total becomes points, rounded down. They do nothing else, but whites count.'}
 };
 // Original event deck. kind 'now' = before drawing, 'round' = all round.
 export const EVENTS = {

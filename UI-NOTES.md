@@ -1,6 +1,6 @@
 # What the screens need for the new options
 
-Nothing here is on until the setup screen offers it. Old saves and old settings still work.
+All of this is now on the screens (setup: turn on Expansion). It stays here as a map of the fields. Old saves and old settings still work.
 
 ## Must do first
 - `SUPPLY` is still the 2 to 4 player base supply. For a real game use `supplyFor(n, cfg)`, or just `g.supply`.
