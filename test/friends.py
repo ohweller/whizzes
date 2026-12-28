@@ -5,8 +5,9 @@ ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));NET=os.environ.
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',WEB),functools.partial(H,directory=ROOT+'/dist'));threading.Thread(target=srv.serve_forever,daemon=True).start()
-sig=subprocess.Popen(['node',NET+'/node_modules/peer/dist/bin/peerjs.js','--host','127.0.0.1','--port',str(SIG)],stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT);time.sleep(1.5)
-errs=[];URL=f'http://127.0.0.1:{WEB}/?sig={SIG}'
+PUB=os.environ.get('PUB') # PUB=1: a server that behaves like the public one
+sig=subprocess.Popen(['node',ROOT+'/test/pubserver.mjs',str(SIG)] if PUB else ['node',NET+'/node_modules/peer/dist/bin/peerjs.js','--host','127.0.0.1','--port',str(SIG)],stdout=open('/tmp/pub.log','w'),stderr=subprocess.STDOUT);time.sleep(1.5)
+errs=[];URL=f'http://127.0.0.1:{WEB}/?sig={SIG}'+('&pub=1' if PUB else '')
 def phone(b,name,w=390,h=700,url=URL):
     c=b.new_context(viewport={'width':w,'height':h},has_touch=True);p=c.new_page();p.on('pageerror',lambda e:errs.append(name+': '+str(e)));p.on('console',lambda m:errs.append(name+': '+m.text) if m.type=='error' and 'vibrate' not in m.text and 'favicon' not in m.text and '404' not in m.text else None)
     p.goto(url);p.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({fast:true,sound:false,check:false}))");p.goto('about:blank');p.goto(url);p.nm=name;return p
@@ -14,6 +15,11 @@ def tap(p,a,t=8000):p.click(f'[data-a="{a}"]',timeout=t)
 def shot(p,n):p.screenshot(path=f'{OUT}/{n}.png')
 ST="()=>{const s=__whizz.S(),g=s.g;return g?{scr:s.screen,ph:g.phase,r:g.round,me:s.net?__whizz.F.room.seat:0,host:!!__whizz.F.room?.isHost,ids:__whizz.F.room?.X?.host,v:__whizz.F.room?.X?.v}:{scr:s.screen}}"
 def step(p,sh=None):
+    try:return step1(p)
+    except Exception as e:
+        if 'not attached' in str(e) or 'Execution context' in str(e):return None # the screen changed under the tap
+        raise
+def step1(p):
     # one tap a person could make, or nothing
     for sel in ['.sheet [data-a=begin]','.sheet [data-a=seen]','.sheet footer .b.go','.sheet .two button:nth-child(2)','.sheet [data-a^="ans:"]','[data-a=buy]','[data-a=gems]']:
         e=p.query_selector(sel)
@@ -67,7 +73,7 @@ if __name__=='__main__':
                 for _ in range(60):
                     if ps[i].query_selector('[data-a=menu]') and not ps[i].query_selector('.veil'):break
                     step(ps[i]);ps[i].wait_for_timeout(80)
-                try:tap(ps[i],'menu',2500);ps[i].wait_for_timeout(400);shot(ps[i],f'menu{i}');tap(ps[i],'close',2500)
+                try:tap(ps[i],'menu',2500);ps[i].wait_for_timeout(400);shot(ps[i],f'menu{i}');ps[i].click('.sheet .close',timeout=2500)
                 except Exception as e:print('menu skipped')
             S=play(ps,lambda S:all(s.get('ph')=='over' for s in S),400,shots=True);print('game over on every phone',round(time.time()-t),'s',S)
             print('scores agree',len({p.evaluate("JSON.stringify(__whizz.S().g.players.map(p=>p.pts))") for p in ps})==1);print('errors',errs)

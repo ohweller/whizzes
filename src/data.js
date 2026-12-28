@@ -108,5 +108,5 @@ export const TWISTS = {
   rich:{t:'Rich Start',d:'Everyone starts with 3 rubies.'},
   finale:{t:'Grand Finale',d:'Pot points count double in the last round.'},
   hidden:{t:'Secret Pots',d:'Rival pots stay hidden until everyone has finished.'},
-  together:{t:'All Together',d:'Every round is drawn in step, like the last one.'}
+  together:{t:'All Together',d:'Everyone picks Draw or Stop in secret, then you all reveal at once. Every round.'}
 };

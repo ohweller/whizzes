@@ -265,7 +265,7 @@ export function gemMoves(g,p,s={r:p.rubies,flask:p.flask,tube:p.tube,start:p.sta
 function endRound(g){
   g.hist.push(g.players.map(p=>p.pts));
   for(const p of g.players){p.next=isFinal(g)?[]:p.pot.filter(x=>x.nx).sort((a,b)=>a.nx-b.nx).map(x=>x.c);for(const x of p.pot)if(isFinal(g)||!x.nx)p.bag.push(x.c);p.lastBowl=p.bowl||[];p.bag.push(...p.lastBowl);p.bowl=[];p.bag.sort();p.lastPot=p.pot;p.lastRep=p.rep;p.lastBoom=p.boom;p.lastScore=score(p);
-    if(p.tally){const t=p.tally;if(p.boom)t.fizz++;else if(whiteSum(p)===7)t.safe7++;t.best=Math.max(t.best,score(p));t.die+=p.rep.filter(x=>x.k==='die').length;t.draws+=p.pot.length;t.white+=p.pot.filter(x=>x.c[0]==='w').length;t.rubies+=p.rep.reduce((n,x)=>n+(x.ruby||0),0);}p.pot=[];}
+    if(p.tally){const t=p.tally;if(p.boom)t.fizz++;else if(whiteSum(p)===7)t.safe7++;t.best=Math.max(t.best,score(p));(t.log??=[]).push([score(p),p.boom?1:0]);t.die+=p.rep.filter(x=>x.k==='die').length;t.draws+=p.pot.length;t.white+=p.pot.filter(x=>x.c[0]==='w').length;t.rubies+=p.rep.reduce((n,x)=>n+(x.ruby||0),0);}p.pot=[];}
   if(isFinal(g)){
     for(const p of g.players){const v=Math.floor(p.rubies/2);p.pts+=v;p.rubies-=2*v;p.gemPts=v;}
     g.hist[g.hist.length-1]=g.players.map(p=>p.pts);g.phase='over';

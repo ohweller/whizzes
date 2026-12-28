@@ -68,7 +68,7 @@ with sync_playwright() as p:
             pg.evaluate("t=>{document.body.dataset.theme=t}",t);pg.wait_for_timeout(700)
             for k,v in pg.evaluate(CON).items():con.setdefault((t,k),(v,'sheet '+n))
     wipe()
-    for n,cl in {'home':[],'setup':['setup'],'how':['how'],'settings':['settings'],'ver':['setup','ver:p']}.items():
+    for n,cl in {'home':[],'setup':['setup'],'how':['how'],'settings':['settings'],'ver':['setup','custom','ver:p']}.items():
         pg.reload();[ (pg.click(f'[data-a="{a}"]'),pg.wait_for_timeout(450)) for a in cl]
         for w,h in SIZES:
             pg.set_viewport_size({'width':w,'height':h});pg.wait_for_timeout(260)

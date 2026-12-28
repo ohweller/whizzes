@@ -79,7 +79,7 @@ export const RULES=[
     'After shopping, 2 rubies move your start up 1. It stays there for the rest of the game.',
     '2 rubies also refill an empty flask.',
     'You can move your start more than once if you have the rubies. Any you keep are saved for later.']},
-  {id:'push',title:'A push when you are behind',lines:[
+  {id:'push',title:'Rat tails: a push when you are behind',lines:[
     'If you are behind the leader, you start the round a bit further along.',
     'You get about 1 space for every 2 points you are behind. The game counts it for you.',
     'Example: the leader has 20 points. With 16 points you are pushed 2 spaces. With 19 you get no push.',

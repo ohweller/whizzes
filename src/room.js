@@ -5,7 +5,7 @@ import {decide,LEVELS} from './bots.js';
 import {EVENTS,TWISTS,VERSIONS,MAX_PLAYERS} from './data.js';
 export const SLOTS=5, BEAT=2000, HOST_QUIET=20000, TURN_WAIT=6000, REOPEN=6000, COLD=90000, DAY=864e5, PROTO=1;
 const ABC='BCDFGHJKLMNPQRSTVWXZ';
-export const cleanName=s=>String(s??'').normalize('NFC').replace(/[^\p{L}\p{N} .\-]/gu,'').replace(/\s+/g,' ').trim().slice(0,12);
+export const cleanName=s=>String(s??'').normalize('NFC').replace(/[\u{10000}-\u{10ffff}]/gu,c=>c.normalize('NFKC')).replace(/[^\p{L}\p{M}\p{N} .\-'’]|[\u{10000}-\u{10ffff}]/gu,'').replace(/\s+/g,' ').replace(/^[\p{M} ]+/u,'').slice(0,12).trim();
 export const cleanCode=s=>String(s??'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
 export const slotId=(code,e)=>`whizzes1-${code}-${e%SLOTS}`;
 /* ---- nothing from another phone is trusted ---- */
@@ -31,7 +31,7 @@ const read=s=>{try{if(typeof s!=='string'||s.length>3e5)return null;const m=JSON
 const copy=x=>JSON.parse(JSON.stringify(x));
 
 export class Room{
-  constructor({net,id,name,ver,now=Date.now,rand=Math.random,save=()=>{},on=()=>{},pace=1}){Object.assign(this,{net,id,name:cleanName(name)||'Friend',ver,now,rand,saveFn:save,on,pace});this.born=now();this.hk=0;this.reset();}
+  constructor({net,id,name,ver,now=Date.now,rand=Math.random,save=()=>{},on=()=>{},older=()=>false,pace=1}){Object.assign(this,{older,net,id,name:cleanName(name)||'Friend',ver,now,rand,saveFn:save,on,pace});this.born=this.lastTick=now();this.hk=0;this.reset();}
   reset(){this.mode='off';this.code='';this.lobby=[];this.bots=[];this.cfg=null;this.X=null;this.links=[];this.link=null;this.cands=[];this.offer=null;this.pend=null;this.status='';this.handle?.close();this.handle=null;this.dialH?.close();this.dialH=null;this.scoutH?.close();this.scoutH=null;this.lastHost=0;this.lastDial=-1e9;this.lastBeat=0;this.lastScout=0;this.prev=null;this.freshTill=0;this.botAt=0;this.claiming=false;this.why='';this.cold=false;this.coldTries=0;this.lobbyOk=false;this.reclaim=0;this.retryHost=0;this.want=undefined;this.mine=null;this.claimed=false;}
   get seat(){return this.X?this.X.ids.indexOf(this.id):-1;}
   get isHost(){return this.mode==='host';}
@@ -39,16 +39,17 @@ export class Room{
   store(left=false){if(this.code)this.saveFn(this.code,{left,x:this.X,at:this.now(),host:this.isHost,lobby:this.X?null:this.isHost?{who:this.lobby,bots:this.bots,cfg:this.cfg}:{},name:this.name});}
   setStatus(s){if(s!==this.status){this.status=s;this.change();}}
   /* ---- starting, joining, coming back ---- */
-  create(cfg,code){this.reset();this.cfg=cfg;this.code=code||Array.from({length:4},()=>ABC[Math.floor(this.rand()*ABC.length)]).join('');this.lobby=[{id:this.id,name:this.name}];this.claimed=!!code;this.host(0);}
+  create(cfg,code){this.reset();this.cfg=cfg;this.code=code||Array.from({length:4},()=>ABC[Math.floor(this.rand()*ABC.length)]).join('');this.lobby=[{id:this.id,name:this.name}];this.claimed=!!code;this.mode='opening';this.host(0);}
   join(code){this.reset();this.code=cleanCode(code);this.mode='guest';this.lastHost=this.now();this.setStatus('Joining');this.dial();}
-  resume(code,s){this.reset();this.code=code;this.X=s.x&&sound(s.x)?s.x:null;this.lastHost=this.now();
+  resume(code,s){this.reset();this.code=code;if(s.name)this.name=cleanName(s.name)||this.name;this.X=s.x&&sound(s.x)?s.x:null;this.lastHost=this.now();
     // After a long break, or after leaving, look for the others first. If nobody is there, reopen the room.
     this.cold=!!this.X&&this.seat>=0&&(!!s.left||this.now()-(s.at||0)>COLD);
     if(this.X&&!this.cold&&this.seat>=0&&this.X.host===this.seat){this.mode='guest';this.status='Reconnecting';this.host(this.X.e,true);}
-    else if(!this.X&&s.host&&s.lobby){this.cfg=s.lobby.cfg;this.bots=s.lobby.bots||[];this.lobby=[{id:this.id,name:this.name}];this.claimed=true;this.host(0,true);}
+    else if(!this.X&&s.host&&s.lobby){this.cfg=s.lobby.cfg;this.bots=s.lobby.bots||[];this.lobby=[{id:this.id,name:this.name}];this.claimed=true;this.mode='opening';this.host(0,true);}
     else{this.mode='guest';this.status='Reconnecting';this.dial();}this.change();}
   // Leaving on purpose: my seat is kept and a bot plays it. A host first hands the room to someone who is connected.
-  leave(){const X=this.X;if(this.isHost){const n=this.heir();if(X&&X.g.phase!=='over')X.sub[this.seat]=true;if(X)this.handOver(n);else{this.store(true);this.cast({t:'bye',lobby:this.links.find(o=>o.in)?.who??null});}}
+  leave(){const X=this.X;if(this.mode==='opening'){this.reset();return this.change();} // never opened: nothing to keep, and an older save stays as it was
+    if(this.isHost){const n=this.heir();if(X&&X.g.phase!=='over')X.sub[this.seat]=true;if(X)this.handOver(n);else{this.store(true);this.cast({t:'bye',lobby:this.links.find(o=>o.in)?.who??null});}}
     else{this.store(true);this.put(this.link,{t:'bye'});}this.reset();this.change();}
   here(i){return this.links.some(l=>l.in&&l.who===this.X?.ids[i]);}
   heir(){const n=this.X?.ids.length||0;for(let k=1;k<n;k++){const i=(this.seat+k)%n;if(this.here(i))return i;}return-1;}
@@ -56,11 +57,13 @@ export class Room{
   // Give the hosting to someone else and stay in the game.
   passHost(i){if(!this.isHost||!this.X||i===this.seat||!this.here(i)||this.now()<this.freshTill)return false;this.handOver(i);this.handle?.close();this.handle=null;this.claiming=false;this.links=[];this.scoutH?.close();this.scoutH=null;this.mode='guest';this.lastHost=this.now();this.lastDial=this.now()-4800;this.store();this.setStatus('Reconnecting');this.change();return true;}
   /* ---- hosting ---- */
-  host(e,back,then){if(this.claiming)return;this.claiming=true;const code=this.code;this.handle?.close();
+  letGo(){this.reset();this.change('twin');}
+  host(e,back,then){if(this.claiming)return;if(this.older())return this.letGo();this.claiming=true;const code=this.code;this.handle?.close();
     const h=this.net.claim(slotId(code,e),{
       ok:()=>{if(this.handle!==h)return h.close();this.claiming=false;const was=this.mode;this.mode='host';this.dialH?.close();this.dialH=null;this.link=null;this.cands=[];then?.();this.lastScout=was==='host'?this.lastScout:this.now()-1e9;this.setStatus('');this.lines();this.store();this.change();},
       taken:()=>{if(this.handle!==h)return h.close();this.claiming=false;this.handle?.close();this.handle=null;if(!this.X&&!back&&!this.claimed){return this.create(this.cfg);}this.mode='guest';this.setStatus('Reconnecting');this.dial();if(!this.X){this.reclaim=this.now()+4000;}},
       fail:()=>{if(this.handle!==h)return;this.claiming=false;if(this.mode!=='host')this.setStatus("Can't reach the room service");this.retryHost=this.now()+3000;this.hostArgs=[e,back,then];},
+      twin:()=>{if(this.handle===h)this.letGo();}, // the same phone opened this room in a newer tab
       link:l=>this.greet(l)});this.handle=h;}
   greet(l){l.seen=this.now();l.onmsg=s=>{const m=read(s);if(!m||!this.isHost)return;l.seen=this.now();try{this.fromGuest(l,m);}catch(e){this.lastErr=e;}};l.onclose=()=>this.drop(l);this.links.push(l);}
   drop(l){if(!this.links.includes(l))return;this.links=this.links.filter(o=>o!==l);try{l.close();}catch{}if(!this.X){if(l.who&&!this.links.some(o=>o.who===l.who)){this.lobby=this.lobby.filter(p=>p.id===this.id||p.id!==l.who);this.castLobby();}}else this.lines();}
@@ -91,7 +94,7 @@ export class Room{
         this.prev=fresh?{e:m.x.e,v:m.x.v}:null;this.X=m.x;if(subs)this.X.sub=subs;this.X.e=e;this.X.host=this.seat;this.X.v=Math.max(x.v,m.x.v)+1;if(!fresh&&e!==x.e&&e%SLOTS!==x.e%SLOTS){const X=this.X;l.in=false;this.cast({t:'moved'});return this.host(e,true,()=>{this.X=X;});}this.lines();this.castX();}}
     if(this.X)return this.seatFor(l,m);
     const old=this.lobby.find(p=>p.id===l.who);if(!old&&this.lobby.length+this.bots.length>=MAX_PLAYERS)return this.put(l,{t:'no',why:'That room is full.'});
-    const base=cleanName(m.name)||'Friend';let nm=base;for(let k=2;this.lobby.some(p=>p!==old&&p.name===nm);k++)nm=base.slice(0,10)+' '+k;if(old)old.name=nm;else this.lobby.push({id:l.who,name:nm});l.in=true;this.castLobby();
+    const base=cleanName(m.name)||'Friend';let nm=base;for(let k=2;[...this.lobby,...this.bots].some(p=>p!==old&&p.name===nm);k++)nm=base.slice(0,10)+' '+k;if(old)old.name=nm;else this.lobby.push({id:l.who,name:nm});l.in=true;this.castLobby();
   }
   offers(){return this.X.g.players.map((p,i)=>({i,name:p.name,bot:!!p.bot,tag:this.X.tag[i],on:!p.bot&&(i===this.seat||this.links.some(l=>l.in&&l.who===this.X.ids[i]))})).filter(o=>o.i!==this.seat);}
   seatFor(l,m){const X=this.X;let i=X.ids.indexOf(l.who);
@@ -102,7 +105,7 @@ export class Room{
     l.in=true;if(X.sub[i])X.sub[i]=false;const a=X.away.length;this.lines();if(X.away.length===a)this.castX();}
   /* ---- the game ---- */
   start(cfg=this.cfg){if(!this.isHost)return;const again=!!this.X,seats=again?this.X.g.players.map((p,i)=>({name:p.name,bot:p.bot||(this.X.ids[i]?null:'typical'),id:this.X.ids[i]})):[...this.lobby.map(p=>({name:p.name,bot:null,id:p.id})),...this.bots.map(b=>({...b,id:null}))];if(seats.length<2||seats.length>MAX_PLAYERS)return;
-    const n=seats.length,o=this.X;this.X={no:(o?.no||0)+1,e:o?.e||0,v:(o?.v||0),host:seats.findIndex(s=>s.id===this.id),ids:seats.map(s=>s.id),acks:o?o.acks.map(()=>0):Array(n).fill(0),errs:Array(n).fill(null),sub:o?o.sub.map(x=>x===true):Array(n).fill(false),tag:o?o.tag:Array(n).fill(0),away:[],
+    const n=seats.length,o=this.X;this.X={no:(o?.no||0)+1,e:o?.e||0,v:(o?.v||0),host:seats.findIndex(s=>s.id===this.id),ids:seats.map(s=>s.id),acks:o?o.acks.map(()=>0):Array(n).fill(0),errs:Array(n).fill(null),sub:o?o.sub.map((x,i)=>x===true||o.away.includes(i)):Array(n).fill(false),tag:o?o.tag:Array(n).fill(0),away:[],
       g:E.newGame({...cfg,seed:Math.floor(this.rand()*2**32),gid:Math.floor(this.rand()*2**40).toString(36),players:seats.map(({name,bot})=>({name,bot}))})};this.pend=null;this.lines();this.castX();}
   apply(i,a,own){const X=this.X,g=copy(X.g);let r;try{r=a&&typeof a==='object'&&typeof a.t==='string'?E.act(g,i,a):{ok:false,err:'Not allowed'};}catch{r={ok:false,err:'Not allowed'};}
     if(r.ok){X.g=g;this.prev=null;}if(!own){X.acks[i]++;}X.errs[i]=r.ok?null:r.err;this.castX();return r;}
@@ -149,7 +152,9 @@ export class Room{
   claimSeat(i){const o=this.offer?.find(q=>q.i===i);if(!o)return;this.want={i,tag:o.tag};this.hi(this.want);}
   takeOver(){const cold=this.cold,e=this.X.e+(cold&&this.coldTries++<3?0:1),prev={e:this.X.e,v:this.X.v};this.host(e,true,()=>{const X=this.X;this.prev=prev;if(cold)X.sub=X.sub.map(()=>false);X.sub[this.seat]=false;X.e=e;X.host=this.seat;X.v+=1;this.freshTill=this.now()+3500;this.links=[];const p=this.pend;this.pend=null;if(p&&p.no===X.no)this.mine=p.a;});}
   /* ---- a clock tick, a few times a second ---- */
-  tick(){const t=this.now();if(this.mode==='off'&&!this.claiming)return;
+  tick(){if(this.mode!=='off'&&this.older())return this.letGo(); // before anything else: two tabs share one seat and one id
+    const t=this.now(),gap=t-this.lastTick;this.lastTick=t;if(gap>5000)this.wake(gap); // the clock stood still: this phone slept, and nobody else went quiet
+    if(this.mode==='off'&&!this.claiming)return;
     if(this.retryHost&&t>=this.retryHost){this.retryHost=0;this.host(...this.hostArgs);}
     if(this.reclaim&&t>=this.reclaim&&!this.X&&this.mode==='guest'&&!this.link){this.reclaim=0;return this.host(0,true);}
     if(this.isHost){
@@ -171,6 +176,6 @@ export class Room{
   scout(){this.lastScout=this.now();this.scoutH?.close();const mine=slotId(this.code,this.X?.e||0),ids=Array.from({length:SLOTS},(_,k)=>slotId(this.code,k)).filter(i=>i!==mine);
     this.scoutH=this.net.dial(ids,{link:l=>{l.onmsg=s=>{const m=read(s);if(m?.t==='here'&&this.isHost&&this.X&&((+m.no)-this.X.no||(+m.e)-this.X.e)>0){this.handle?.close();this.handle=null;this.claiming=false;this.retryHost=0;this.links=[];this.scoutH?.close();this.scoutH=null;this.mode='guest';this.lastHost=this.now();this.setStatus('Reconnecting');this.dial();}else l.close();};this.put(l,{t:'scout'});},fail:()=>{}});}
   // The phone woke up or came back to this page.
-  wake(slept=1e9){const t=this.now();if(this.mode==='guest'){this.lastHost=t;if(slept>3500&&(!this.link||t-this.link.seen>3000)){this.link?.close();this.link=null;this.dial();}}
+  wake(slept=1e9){const t=this.now();if(slept>3500){if(t-(this.wokeAt??-1e9)<1000)return;this.wokeAt=t;}if(this.mode==='guest'){this.lastHost=t;if(slept>3500&&(!this.link||t-this.link.seen>3000)){this.link?.close();this.link=null;this.dial();}}
     else if(this.isHost&&slept>3500){for(const l of this.links)l.seen=t;if(this.X)this.scout();this.handle?.check?.();}}
 }
