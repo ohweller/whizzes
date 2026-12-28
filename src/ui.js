@@ -11,7 +11,7 @@ import {HOWTO,RULES,fill} from './rules.js';
 import {tipsUI} from './tips.js';
 import {COLORS,cleanTag,makeLook,wear} from './badge.js';
 import {cleanName} from './room.js';
-export const VERSION='0.9.9';
+export const VERSION='0.9.10';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -223,8 +223,15 @@ function resultView(r){const g=S.g,live=r===g.round&&g.phase!=='over',ps=g.playe
 function buyRows(k){const g=S.g,m=me(),left=m.coins-S.cart.reduce((a,c)=>a+E.price(g,c),0);
   return`<div class="buy">${E.shopList(g).filter(x=>x.c[0]===k).map(x=>{const inb=S.cart.includes(x.c),free=S.cart.filter(c=>c[0]!==k),avail=m.coins-free.reduce((a,c)=>a+E.price(g,c),0),why=!x.open?`From round ${UNLOCK[k]}`:!x.left?'Sold out':x.price>avail?`${x.price-avail} short`:free.length>=E.maxBuy(g)?'Basket full':'';
     return`<div class="opt ${why&&!inb?'no':''}">${chip(x.c,42)}<span>${coin(x.price)}<small>${x.left} left</small></span>${inb?btn('unput:'+x.c,'Remove'):why?`<em class="noway">${why}</em>`:btn('put:'+x.c,S.cart.some(c=>c[0]===k)?'Swap':'Add','go')}</div>`;}).join('')}</div>`;}
+// Who everyone is waiting for, by name, with a clock.
+const EXCUSE=['is counting coins','is reading every label','is haggling','went back for one more look','is asking about refunds','lost the shopping list','is sniffing the pumpkins','is blaming the line'],WT={k:'',t:0};
+const waitSecs=()=>Math.max(0,Math.floor((Date.now()-WT.t)/1000)),clock=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`,excuse=()=>EXCUSE[(Math.floor(waitSecs()/7)+S.g.round)%EXCUSE.length];
+function waitView(doing){const g=S.g,k=g.gid+g.round+g.phase;if(WT.k!==k){WT.k=k;WT.t=Date.now();}
+  const w=E.waitingOn(g).filter(i=>i!==mi()),late=g.players.filter(p=>w.includes(p.id)),done=g.players.filter(p=>!w.includes(p.id)),row=(p,x)=>`<li class="${x?'late':''}">${dot(p)}<b>${p.id===mi()?'You':esc(p.name)}</b><span>${x?esc(S.net&&F.label(p.id)||doing):'Done'}</span></li>`;
+  return`<div class="page waitp"><h1 class="disp">${late.length===1?`Blame ${esc(late[0].name)}`:late.length?'Who is holding us up?':'Nearly there'}</h1>${late.length===1&&doing==='Still shopping'?`<p class="lead"><span>${esc(late[0].name)}</span> <span class="wx">${excuse()}</span></p>`:''}<div class="wclock" aria-hidden="true">${clock(waitSecs())}</div><ol>${late.map(p=>row(p,1)).join('')}${done.map(p=>row(p,0)).join('')}</ol></div>`;}
+setInterval(()=>{const c=document.querySelector('.wclock');if(!c||!S.g)return;c.textContent=clock(waitSecs());const x=document.querySelector('.wx');if(x)x.textContent=excuse();},1000);
 function shopView(){const g=S.g,m=me(),spent=S.cart.reduce((a,c)=>a+E.price(g,c),0),n=E.maxBuy(g);
-  if(m.cart||(S.net&&F.pendIs('buy')))return`<div class="page"><div class="hold">Waiting for the others to shop</div></div>`;
+  if(m.cart||(S.net&&F.pendIs('buy')))return waitView('Still shopping');
   const left=m.coins-spent;return`<div class="page stall"><header class="top"><h1 class="disp">Chip stall</h1><div class="purse">${coin(left)}${gem(m.rubies)}</div></header>
   <div class="cols"><span>${m.short?`<b>Someone earlier took the last ${cname(m.short)}.</b> Choose again.`:`Pick up to ${n} colors`}</span><i>1</i><i>2</i><i>4</i></div>
   ${C.strip()}<div class="jars">${BUYABLE.map(k=>{const L=E.shopList(g).filter(x=>x.c[0]===k),open=L[0].open,inb=S.cart.find(c=>c[0]===k),can=open&&L.some(x=>x.left&&x.price<=left);return`<button class="jar ${open?'':'shut'} ${inb?'in':''} ${can||inb?'':'dim'}" data-a="chip:${k}">${chip(inb||k,46)}<span class="tx"><b>${COLOURS[k].colour}</b>${!open?`<span class="noway">Not until round ${UNLOCK[k]}</span>`:!L.some(x=>x.left)?'<span class="noway">Sold out</span>':`<span>${ruleOf(k).short}</span>`}</span>${[1,2,4].map(v=>{const x=L.find(x=>x.c===k+v);return x?`<i class="${inb===x.c?'got':x.price<=left&&x.left&&open?'':'far'}" aria-label="${cname(x.c)} costs ${x.price}${!open?', not on sale yet':!x.left?', sold out':x.price>left&&inb!==x.c?', too expensive':''}">${inb===x.c||(open&&x.left&&x.price<=left)?ic('coin'):'<svg class="nox" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19"/></svg>'}${x.price}</i>`:'<i class="none"></i>';}).join('')}</button>`;}).join('')}</div>
@@ -271,7 +278,7 @@ function gameView(){const g=S.g,m=me(),need=resNeed();if(g.phase==='over'&&S.res
   if(S.res<need){main=g.phase==='over'||need<g.round?`<div class="page">${S.anim?animView():''}</div>`:drawView();{const L=S.dice<need?steps(need):[];over=S.anim?'':L.length?stepView(need,L):resultView(need);}}
   else if(g.phase==='over')main=overView();
   else if(g.phase==='shop')main=shopView();
-  else if(g.phase==='gems')main=m.rdone||(S.net&&F.pendIs('gems'))?`<div class="page"><div class="hold">Waiting for the others</div></div>`:gemView();
+  else if(g.phase==='gems')main=m.rdone||(S.net&&F.pendIs('gems'))?waitView('Still spending rubies'):gemView();
   else{main=drawView();if(S.intro<g.round||m.asks[0]?.k==='event'&&!(S.net&&F.pend))over=introView();}
   if(m.asks[0]&&!S.anim&&!(S.net&&F.pend)&&m.asks[0].k!=='event'&&!(S.res<need&&need<g.round))over=C.ask(askView(m.asks[0]));
   return main+(S.net?F.bar(onlyMe()):'')+(S.sheet?sheets():over);}
