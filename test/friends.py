@@ -21,7 +21,7 @@ def step(p,sh=None):
         raise
 def step1(p):
     # one tap a person could make, or nothing
-    for sel in ['.sheet [data-a=begin]','.sheet [data-a=seen]','.sheet footer .b.go','.sheet .two button:nth-child(2)','.sheet [data-a^="ans:"]','[data-a=buy]','[data-a=gems]']:
+    for sel in ['.sheet [data-a=begin]','.sheet [data-a=dice]','.sheet [data-a=seen]','.sheet footer .b.go','.sheet .two button:nth-child(2)','.sheet [data-a^="ans:"]','[data-a=buy]','[data-a=gems]']:
         e=p.query_selector(sel)
         if e and e.is_visible() and e.is_enabled():
             if sel=='[data-a=buy]':

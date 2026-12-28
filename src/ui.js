@@ -11,7 +11,7 @@ import {HOWTO,RULES,fill} from './rules.js';
 import {tipsUI} from './tips.js';
 import {COLORS,cleanTag,makeLook,wear} from './badge.js';
 import {cleanName} from './room.js';
-export const VERSION='0.9.8';
+export const VERSION='0.9.9';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -21,7 +21,7 @@ set.tag=cleanTag(set.tag);if(!Object.hasOwn(COLORS,set.color))set.color=0;
 const myLook=()=>makeLook(set.tag,set.name,set.color);
 let cfg={rivals:Array(3).fill(DEFAULT),n:3,books:{g:1,b:1,r:1,y:1,p:1},rounds:9,tubes:false,events:true,twists:{},...store.get('cfg',{})};
 {const ok=v=>[1,2,3,4,5,6].includes(v),b=cfg.books||{},r=Array.isArray(cfg.rivals)?cfg.rivals:[];cfg.books=Object.fromEntries(VARIED.map(k=>[k,ok(b[k])?b[k]:1]));cfg.rivals=Array(3).fill(DEFAULT).map((d,i)=>Object.hasOwn(LEVELS,r[i])?r[i]:d);if(![1,2,3].includes(cfg.n))cfg.n=3;if(![5,7,9].includes(cfg.rounds))cfg.rounds=9;if(!cfg.twists||typeof cfg.twists!=='object')cfg.twists={};}
-let S={screen:'home',g:null,sheet:null,cart:[],plan:[],asidePick:{},intro:0,res:0,anim:null,how:0},timer=0,due=0,dueG=null,busy=false;
+let S={screen:'home',g:null,sheet:null,cart:[],plan:[],asidePick:{},intro:0,res:0,dice:0,di:0,anim:null,how:0},timer=0,due=0,dueG=null,busy=false;
 // A damaged save must never stop the game from opening, so check its shape before using it.
 const goodGame=g=>{try{const num=(...a)=>a.every(Number.isFinite),chips=a=>a.every(c=>Object.hasOwn(SUPPLY,c)),n=g.players.length;
   return g.v===1&&n>=2&&n<=5&&['event','draw','score','shop','gems','over'].includes(g.phase)&&num(g.seed,g.round,g.step,g.first,g.n,g.askN,g.cfg.rounds)&&!!g.cfg.twists&&(g.event===null||Object.hasOwn(EVENTS,g.event))&&VARIED.every(k=>[1,2,3,4,5,6].includes(g.cfg.books[k]))
@@ -102,8 +102,8 @@ const riskText=(g,m)=>{const n=m.bag.length,k=m.bag.filter(c=>E.wouldFizzle(g,m,
 const overBy=(g,p)=>`${plural(E.heat(g,p),'white')}, ${E.heat(g,p)-E.limit(g,p)} over`;
 function fuseHTML(g,m,note){const h=E.heat(g,m),L=E.limit(g,m),room=L-h,out=m.st!=='draw';
   return`<div class="fuse ${m.boom?'over':room<=1?'hot':room<=3?'warm':''}"><div class="fz">${m.boom?`<span><b>${h}</b> ${h===1?'white':'whites'}, <b>${h-L}</b> over</span><em>Your pot fizzled</em>`:`<span><b>${h}</b> of ${L} whites</span><em class="${!out&&E.fizzleChance(g,m)>0?'risk':''}">${out?'You stopped in time':riskText(g,m)}</em>`}</div><div class="pips" aria-hidden="true">${Array.from({length:Math.max(L,h)},(_,i)=>`<i class="${i<h?'on':''} ${i>=L?'ov':''}"></i>`).join('')}</div>${note?`<p>${esc(note)}</p>`:''}</div>`;}
-// The whole pot, newest chip first and larger. Tap it to see every chip.
-const potHTML=(g,m)=>{const n=m.pot.length;return`<button class="chips" data-a="bagall" aria-label="Your pot, ${plural(n,'chip')}, newest first">${n?m.pot.map((x,i)=>[x,i]).reverse().map(([x,i],j)=>`<span class="cb ${j?'':'newest'}" data-k="p${g.round}-${i}-${x.c}">${chip(x.c,j?30:42)}</span>`).join(''):'<span class="empty">Your pot is empty. Draw your first chip.</span>'}</button>`;};
+// The whole pot in the order drawn, newest chip last and larger. Tap it to see every chip.
+const potHTML=(g,m)=>{const n=m.pot.length;return`<button class="chips" data-a="bagall" aria-label="Your pot, ${plural(n,'chip')}, newest last">${n?m.pot.map((x,i)=>`<span class="cb ${i<n-1?'':'newest'}" data-k="p${g.round}-${i}-${x.c}">${chip(x.c,i<n-1?30:42)}</span>`).join(''):'<span class="empty">Your pot is empty. Draw your first chip.</span>'}</button>`;};
 // Chips kept beside the pot. Same chips share one button, so the row stays short.
 const sideHTML=(g,m)=>{const row=(label,L,f)=>L.length?`<div class="side"><span>${label}</span>${[...new Set(L)].sort().map(c=>f(c,L.indexOf(c),L.filter(x=>x===c).length)).join('')}</div>`:'',can=m.st==='draw'&&!m.ready&&!m.asks.length,x=n=>n>1?`<i>×${n}</i>`:'';
   return row('Saved',m.aside,(c,i,n)=>can?`<button data-a="rebag:${i}" aria-label="Put your saved ${cname(c)} back in your bag">${chip(c,28)}${x(n)}<b>To bag</b></button>`:`<em>${chip(c,28)}${x(n)}</em>`);};
@@ -206,6 +206,17 @@ function myResult(g,M,r,live){const{tot,gain}=roundSum(g,M.p,r,live),rb=rubiesIn
   return`<section class="res1 ${M.boom?'bad':''}"><p>${M.boom?`Fizzled on space ${M.s}`+(live?`: ${overBy(g,M.p)}`:''):`Stopped safely on space ${M.s}`}</p><div class="got">${big('star',plus(gain),gain===1?'point':'points',`${tot} in total`)}${big('ruby',plus(rb),rb===1?'ruby':'rubies',live?`${M.p.rubies} in total`:'this round')}${shop?big('coin',M.p.coins||0,'coins','to spend'):''}</div>${L.length?`<ul>${L.map(([a,b])=>`<li><span>${a}</span><b>${b}</b></li>`).join('')}</ul>`:''}</section>`;}
 function rankRow(g,x,r,live,i){const{tot,gain}=roundSum(g,x.p,r,live),rb=rubiesIn(x.rep),up=x.rep.reduce((a,l)=>a+(l.start||0)+(l.k==='die'&&l.f==='start'?1:0),0),ex=[rb?plural(rb,'ruby'):'',up?`start up ${up}`:'',...x.rep.filter(l=>l.chip&&l.k==='gain').map(l=>cname(l.chip))].filter(Boolean);
   return`<li class="${x.p.id===mi()?'me':''}">${dot(x.p)}<span class="who"><b>${esc(x.p.name)}</b><small class="${x.boom?'bad':''}">${x.boom?'Fizzled on':'Space'} ${x.s}${ex.length?`, ${ex.join(', ')}`:''}</small></span><em>${plus(gain)}</em><span class="pt ${i?'':'first'}">${star(tot)}</span></li>`;}
+/* The bonus die, on top of everything and the same for everyone. Whoever went furthest without a fizzle rolls. */
+const DF=['pt1','pt2','ruby','pt1','start','orange'],DFI={pt1:n=>ic('star')+'<b>1</b>',pt2:n=>ic('star')+'<b>2</b>',ruby:()=>gem(1),start:()=>ic('flag')+'<b>+1</b>',orange:()=>chip('o1',44)},DTURN={pt1:'0deg,0deg',pt2:'0deg,-90deg',ruby:'-90deg,0deg',start:'90deg,0deg',orange:'0deg,90deg'};
+/* After a round: one screen for each thing that paid out, in the order of play, then the results. */
+const STEPS=[['die','Bonus die'],['gain','Free chips'],['black','Black chips'],['green','Green chips'],['purple','Purple chips'],['space','Ruby spaces'],['event','Event'],['tube','Test tube']],SKIND={leap:'green',boost:'green',none:'gain'},SCOL={black:'k',green:'g',purple:'p'};
+function steps(r){const g=S.g,live=r===g.round&&g.phase!=='over',P=g.players.map(p=>({p,rep:(live?p.rep:p.lastRep)||[],boom:live?p.boom:p.lastBoom,s:live?E.score(p):p.lastScore,pot:(live?p.pot:p.lastPot)||[]}));
+  return STEPS.map(([k,t])=>({k,t,rows:P.map(x=>({...x,got:x.rep.filter(e=>(SKIND[e.k]||e.k)===k),ch:SCOL[k]?x.pot.filter(c=>c.c[0]===SCOL[k]).map(c=>c.c):[]})).filter(x=>x.got.length||k==='black'&&x.ch.length)})).filter(x=>x.rows.some(y=>y.got.length));}
+const who=x=>x.p.id===mi(),whoHTML=x=>`<div class="dwho">${dot(x.p)}<b>${who(x)?'You':esc(x.p.name)}</b></div>`;
+function dieHTML(R){return`<p class="dwhy">${R.length>1?'A tie for furthest without a fizzle. Each rolls.':'Furthest without a fizzle rolls.'}</p><div class="dice n${R.length}">${R.map((x,i)=>{const f=x.got[0].f,[a,b]=DTURN[f].split(',');return`<div class="dcol">${whoHTML(x)}<div class="dbox"><div class="cube" style="--rx:${a};--ry:${b};--i:${i}">${DF.map((q,j)=>`<i class="f${j}">${DFI[q]()}</i>`).join('')}</div></div><p class="dgot" style="--i:${i}" role="status">${who(x)?'You get':'Gets'} <b>${DIEF[f]}</b></p></div>`;}).join('')}</div>`;}
+const payHTML=e=>e.k==='leap'?`<b>+${plural(e.m,'space')}</b>`:e.k==='gain'?chip(e.chip,40):e.k==='none'?'<small>None left</small>':e.k==='boost'?ic('flag')+`<b>+${e.n}</b>`:[e.pts?star(e.pts):'',e.k==='tube'?repLines(null,[e])[0][1]:'',e.ruby?gem(e.ruby):'',e.start?`<span class="st" role="img" aria-label="Start up ${e.start}">${ic('flag')}+${e.start}</span>`:''].join('');
+function stepView(r,L){const i=Math.min(S.di||0,L.length-1),x=L[i],end=i===L.length-1;
+  return sheet(x.t,`${x.k==='die'?dieHTML(x.rows):`<ol class="srow">${x.rows.map((y,j)=>`<li class="${who(y)?'me':''} ${y.got.length?'':'nil'}" style="--i:${j}">${whoHTML(y)}<span class="sch">${x.k==='space'?`Space ${y.s}`:y.ch.slice(0,6).map(c=>chip(c,30)).join('')+(y.ch.length>6?`<small>+${y.ch.length-6}</small>`:'')}</span><span class="spay">${y.got.map(payHTML).join('')||'<small>None</small>'}</span></li>`).join('')}</ol>`}<div class="sdots" aria-label="Step ${i+1} of ${L.length}">${L.length>1?L.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join(''):''}</div>`,{lock:true,key:'st'+r+x.k,c:'mid',foot:(end?'':btn('skipst','Skip'))+btn('dice',end?'See results':'Next','go')});}
 function resultView(r){const g=S.g,live=r===g.round&&g.phase!=='over',ps=g.players.map(p=>({p,rep:live?p.rep:p.lastRep,boom:live?p.boom:p.lastBoom,s:live?E.score(p):p.lastScore})),T=x=>roundSum(g,x.p,r,live).tot,by=[...ps].sort((a,b)=>T(b)-T(a)),top=T(by[0]);
   return sheet(`Round ${r} results`,`${myResult(g,ps[mi()],r,live)}<div class="rankh"><span>Everyone</span><span>Round</span><span>Total</span></div><ol class="rank">${by.map(x=>rankRow(g,x,r,live,T(x)===top?0:1)).join('')}</ol>`,{lock:true,key:'res'+r,c:'tall',foot:btn('seen',g.phase==='over'?'See who won':g.phase==='shop'&&!me().cart?'Go to the stall':'Next','go')});}
 /* shop */
@@ -257,7 +268,7 @@ const rulesView=()=>`<div class="page rulesp"><header class="top"><button class=
 const howView=()=>{const[h,t,p]=HOW[S.how];return`<div class="page how"><header class="top"><button class="close" data-a="howx" aria-label="Close">${ic('x')}</button><h1 class="disp">How to play</h1></header><div class="hc card" data-k="h${S.how}"><div class="pic">${p()}</div><h2 class="disp">${h}</h2><p>${t}</p></div><div class="dots">${HOW.map((_,i)=>`<i class="${i===S.how?'on':''}"></i>`).join('')}</div>${btn('rules','See all the rules')}<div class="dock">${btn('howb','Back','',S.how?'':'disabled')}${S.how<HOW.length-1?btn('hown','Next','go'):btn('howx','Got it','go')}</div></div>`;};
 function gameView(){const g=S.g,m=me(),need=resNeed();if(g.phase==='over'&&S.res<need)S.sheet=null; // no peeking at the final scores
   let main,over='';
-  if(S.res<need){main=g.phase==='over'||need<g.round?`<div class="page">${S.anim?animView():''}</div>`:drawView();over=S.anim?'':resultView(need);}
+  if(S.res<need){main=g.phase==='over'||need<g.round?`<div class="page">${S.anim?animView():''}</div>`:drawView();{const L=S.dice<need?steps(need):[];over=S.anim?'':L.length?stepView(need,L):resultView(need);}}
   else if(g.phase==='over')main=overView();
   else if(g.phase==='shop')main=shopView();
   else if(g.phase==='gems')main=m.rdone||(S.net&&F.pendIs('gems'))?`<div class="page"><div class="hold">Waiting for the others</div></div>`:gemView();
@@ -299,7 +310,7 @@ function loop(){clearTimeout(timer);if(S.screen!=='game'||!S.g)return;const g=S.
   const now=performance.now(),at=now+d*(.7+Math.random()*.6);due=dueG===g&&due>now?Math.min(due,at):at;dueG=g;
   timer=setTimeout(()=>{due=0;if(S.g!==g||S.screen!=='game')return;const i=bots[Math.floor(Math.random()*bots.length)],n=me().drawN||0,before=me().pos;const a=decide(g,i);if(a)E.act(g,i,a);save();if((me().drawN||0)>n){busy=true;reveal(me().lastDrawn,before);}else render();loop();},due-now);}
 const TITLE='The Whizzes of Whitingberg';let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toastT);toastT=setTimeout(()=>e.className='',1800);}
-function begin(){S.net=false;cam=camTo=null;const b=cfg.books;Object.assign(S,{screen:'game',sheet:null,cart:[],plan:[],asidePick:{},intro:0,res:0,anim:null,g:E.newGame({rounds:cfg.rounds,books:b,tubes:cfg.tubes,events:cfg.events,twists:cfg.twists,coach:!!cfg.coach,players:[{name:set.name||'You'},...NAMES.slice(0,cfg.n).map((_,i)=>({name:rname(i),bot:cfg.rivals[i]}))]})});busy=false;save();render();loop();}
+function begin(){S.net=false;cam=camTo=null;const b=cfg.books;Object.assign(S,{screen:'game',sheet:null,cart:[],plan:[],asidePick:{},intro:0,res:0,dice:0,di:0,anim:null,g:E.newGame({rounds:cfg.rounds,books:b,tubes:cfg.tubes,events:cfg.events,twists:cfg.twists,coach:!!cfg.coach,players:[{name:set.name||'You'},...NAMES.slice(0,cfg.n).map((_,i)=>({name:rname(i),bot:cfg.rivals[i]}))]})});busy=false;save();render();loop();}
 const keep=()=>{store.set('set',set);store.set('cfg',cfg);};
 const F0=()=>{busy=false;if(S.anim?.k==='shake')S.anim=null;render();};
 const gameCfg=()=>({rounds:cfg.rounds,books:{...cfg.books},tubes:!!cfg.tubes,events:!!cfg.events,twists:{...cfg.twists},coach:!!cfg.coachAll});
@@ -309,7 +320,7 @@ const ACT={
   icon(){const nm=$('#nm')?.value;S.sheet={k:'icon',tag:set.tag,color:set.color,name:cleanName(nm)||set.name,from:S.sheet?.k};},icol(i){S.sheet={...S.sheet,color:+i};},
   iconok(){const s=S.sheet;set.tag=cleanTag(s.tag);set.color=s.color;if(!F.room){set.name=cleanName(s.name)||set.name;if(S.g){S.g.players[0].name=set.name;save();}const e=$('#nm');if(e&&set.name!=='You')e.value=set.name;}keep();F.room?.setLook(myLook());S.sheet=s.from?{k:s.from}:null;},
   settings(){S.sheet={k:'settings'};},home(){if(S.g?.phase!=='over')S.sheet={k:'sure',w:'leave'};else ACT.leaveyes();},leaveyes(){if(S.net){F.ACT.leaveroom();return;}save();S.screen='home';S.sheet=null;},homeover(){if(S.net){F.ACT.leaveroom();return;}F.forget();if(S.g?.phase==='over')store.del('save');S.screen='home';S.sheet=null;},
-  resume(){const s=saved();if(!s)return;cam=camTo=null;Object.assign(S,{screen:'game',g:s.g,intro:s.intro,res:s.res,sheet:null,cart:[],plan:[],anim:null});busy=false;},
+  resume(){const s=saved();if(!s)return;cam=camTo=null;Object.assign(S,{screen:'game',g:s.g,intro:s.intro,res:s.res,dice:0,di:0,sheet:null,cart:[],plan:[],anim:null});busy=false;},
   start(){begin();},again(){if(S.net){F.room.start(S.g.cfg);return;}begin();},close(){S.sheet=null;},back(){S.sheet={k:'guide'};},menu(){S.sheet={k:'menu'};},guide(){S.sheet={k:'guide'};},bag(){S.sheet={k:'bag'};},pl(i){S.sheet={k:'pl',i:+i};},bagall(){S.sheet={k:'rival',i:mi()};},event(){S.sheet={k:'event'};},track(){S.sheet={k:'track'};},flaskinfo(){S.sheet={k:'flask'};},rival(i){S.sheet={k:'rival',i:+i};},chip(c){S.sheet={k:'chip',c,back:S.sheet?.k==='guide'};},
   motion(v){set.motion=v;keep();},spot(i){tapPlace(+i);},look(k,v){setLook(set,k,v);keep();},tog(k){if(k in set)set[k]=!set[k];else if(k.startsWith('tw-')){k=k.slice(3);cfg.twists={...cfg.twists,[k]:!cfg.twists[k]};}else cfg[k]=!cfg[k];keep();},
   n(v){cfg.n=+v;keep();},rounds(v){cfg.rounds=+v;keep();},lvl(i){S.sheet={k:'bot',solo:+i,lv:cfg.rivals[i]};},preset(n){for(const k of VARIED)cfg.books[k]=+n||1+Math.floor(Math.random()*4);keep();},ver(c){S.sheet={k:'ver',c};},setver(k,v){cfg.books[k]=+v;S.sheet=null;keep();},
@@ -317,6 +328,7 @@ const ACT={
   begin(){S.intro=S.g.round;save();},draw(){S.sheet=null;const m=me();if(set.check&&!busy&&S.g.phase==='draw'&&m.st==='draw'&&!(m.shield>0)&&S.risk!==S.g.round&&E.fizzleChance(S.g,m)>=.5){S.risk=S.g.round;S.sheet={k:'sure',w:'risk'};return;}humanDraw();},drawyes(){S.sheet=null;humanDraw();},stop(){const m=me();if(set.check&&!busy&&m.bag.length&&m.pos<52&&E.fizzleChance(S.g,m)===0){S.sheet={k:'sure',w:'stop'};return;}ACT.stopyes();},
   stopyes(){S.sheet=null;if(busy)return;doAct({t:'stop'});},flask(){if(S.anim?.k==='shake')return;if(E.canFlask(S.g,me()))fx.play('flask');if(doAct({t:'flask'})){toast('White put back');}},
   ans(v){const q=me().asks[0];if(!q)return;const before=me().pos,n=me().pot.length;if(doAct({t:'answer',id:q.id,v:JSON.parse(decodeURIComponent(v))})){S.asidePick={};if(q.k==='event')S.intro=S.g.round;if(!S.net&&q.k==='peek'&&v!=='null'){busy=true;reveal(q.chips[+v],before);}save();}},aside(i,v){S.asidePick={...S.asidePick,[i]:v};},
+  dice(){const n=resNeed();if(++S.di>=steps(n).length){S.dice=n;S.di=0;}},skipst(){S.dice=resNeed();S.di=0;},
   seen(){S.res=resNeed();S.cart=[];S.plan=[];save();},
   put(c){S.cart=[...S.cart.filter(x=>x[0]!==c[0]),c];S.sheet=null;fx.play('pick',{colour:c[0],delay:20});},unput(c){S.cart=S.cart.filter(x=>x!==c);},buy(){const left=me().coins-S.cart.reduce((a,c)=>a+E.price(S.g,c),0),can=E.shopList(S.g).some(x=>x.open&&x.left&&x.price<=left);if(set.check&&!S.cart.length&&can){S.sheet={k:'sure',w:'coins',n:left};return;}ACT.buyyes();},buyyes(){S.sheet=null;if(S.cart.length)fx.play('buy',{count:S.cart.length});if(doAct({t:'buy',cart:S.cart})){S.cart=[];S.plan=[];}},
   plan(k){S.plan=[...S.plan,k];fx.play('pick');},unplan(){S.plan=S.plan.slice(0,-1);},gems(){if(doAct({t:'gems',plan:S.plan}))S.plan=[];}
@@ -330,7 +342,7 @@ const F=friends({solo:i=>({name:rname(i),set(n,lv){cfg.names={...cfg.names,[i]:n
   onGame(room){const X=room.X;
     if(!X||room.seat<0){if(S.net)Object.assign(S,{net:false,g:null,anim:null,sheet:null});busy=false;if(S.screen!=='setup'||!room.isHost||X)S.screen='room';render();return;}
     const old=S.net&&S.g?.gid===X.g.gid?S.g.players[room.seat]:null,g=S.g=X.g;S.net=true;if(g.phase==='over')record();
-    if(!old){const v=store.get('rview',{}),same=v.gid===g.gid;clearTimeout(animT);busy=false;cam=camTo=null;Object.assign(S,{anim:null,sheet:null,cart:[],plan:[],asidePick:{},risk:0,intro:same?v.intro:0,res:same?v.res:g.round===1&&g.phase!=='over'?0:g.round-1,screen:'game'});save();}
+    if(!old){const v=store.get('rview',{}),same=v.gid===g.gid;clearTimeout(animT);busy=false;cam=camTo=null;Object.assign(S,{dice:0,di:0,anim:null,sheet:null,cart:[],plan:[],asidePick:{},risk:0,intro:same?v.intro:0,res:same?v.res:g.round===1&&g.phase!=='over'?0:g.round-1,screen:'game'});save();}
     const m=me(),drew=old&&(m.drawN||0)>(old.drawN||0),took=old&&old.asks[0]?.k==='peek'&&m.pot.length>old.pot.length;
     if(S.screen==='game'&&(drew||took)){busy=true;reveal(took?m.pot.at(-1).c:m.lastDrawn,old.pos);}else{if(S.anim?.k==='shake'&&!F.pend&&m.ready){busy=false;S.anim=null;}render();}
     loop();}});

@@ -34,9 +34,9 @@ def colours(b):
 @case
 def stats_once(b):
     h,c=new(b);g=join(b,c,'Sam');begin([h,g]);end(h);wait(g,"__whizz.S().g?.phase==='over'")
-    h.wait_for_timeout(500);tap(h,'seen');h.wait_for_selector('.over');h.wait_for_timeout(400);tap(h,'again')
+    h.wait_for_timeout(500);h.evaluate("()=>document.querySelector('[data-a=skipst],[data-a=dice]')?.click()");h.wait_for_timeout(200);tap(h,'seen');h.wait_for_selector('.over');h.wait_for_timeout(400);tap(h,'again')
     wait(g,"__whizz.S().g?.phase!=='over'");n=g.evaluate("JSON.parse(localStorage.getItem('whizzes.stats')||'{}').games||0");assert n==1,f'guest counted {n} after a quick rematch'
-    end(h);wait(h,"__whizz.S().g.phase==='over'");h.wait_for_timeout(700);tap(h,'seen',3000);h.wait_for_selector('.over')
+    end(h);wait(h,"__whizz.S().g.phase==='over'");h.wait_for_timeout(700);h.evaluate("()=>document.querySelector('[data-a=skipst],[data-a=dice]')?.click()");h.wait_for_timeout(200);tap(h,'seen',3000);h.wait_for_selector('.over')
     # another game ends, then the finished room is opened again
     h.evaluate("()=>{const a=JSON.parse(localStorage.getItem('whizzes.stats'));if(a.seen)a.seen.push('solo');a.last='solo';a.games++;localStorage.setItem('whizzes.stats',JSON.stringify(a))}");h.reload();h.wait_for_selector('.over');n=h.evaluate("JSON.parse(localStorage.getItem('whizzes.stats')).games");assert n==3,f'host counted {n}, not 3'
 @case

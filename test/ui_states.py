@@ -89,7 +89,7 @@ with sync_playwright() as p:
     def dbl(sel):bx=pg.query_selector(sel).bounding_box();x,y=bx['x']+bx['width']*.8,bx['y']+bx['height']/2;pg.mouse.click(x,y);pg.wait_for_timeout(70);pg.mouse.click(x,y);pg.wait_for_timeout(500)
     fails=[]
     def ck(n,ok,i=''):print(('ok  ' if ok else 'FAIL'),n,i);ok or fails.append(n)
-    openstate('results');dbl('[data-a=seen]');s=ph();ck('double tap on Go to the stall buys nothing by accident',s['ph']=='shop' and s['cart'] is None,s)
+    openstate('results');pg.evaluate("()=>document.querySelector('[data-a=skipst],[data-a=dice]')?.click()");pg.wait_for_timeout(200);dbl('[data-a=seen]');s=ph();ck('double tap on Go to the stall buys nothing by accident',s['ph']=='shop' and s['cart'] is None,s)
     openstate('over');pg.evaluate("()=>{__whizz.S().screen='home';__whizz.S().g=null;const s=JSON.parse(localStorage['whizzes.save']);s.res=0;localStorage['whizzes.save']=JSON.stringify(s)}");pg.reload();pg.query_selector('[data-a=resume]') and pg.click('[data-a=resume]');pg.wait_for_timeout(450);dbl('[data-a=seen]');s=ph();ck('double tap on See who won keeps the finished game',s['ph']=='over',s)
     openstate('start');k=pg.evaluate("()=>__whizz.S().g.players[0].asks.length")
     openstate('last_round');pg.wait_for_timeout(300);pg.evaluate("()=>{const g=__whizz.S().g;g.players[0].bag.push('o1');g.players.slice(1).forEach(p=>{p.st='draw';p.ready='draw'})}");pg.click('[data-a=draw]');pg.wait_for_timeout(60);ck('last round shows the drawn chip',bool(pg.query_selector('.pop')),ph())
