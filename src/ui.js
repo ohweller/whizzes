@@ -11,7 +11,7 @@ import {HOWTO,RULES,fill} from './rules.js';
 import {tipsUI} from './tips.js';
 import {COLORS,cleanTag,makeLook,wear} from './badge.js';
 import {cleanName} from './room.js';
-export const VERSION='0.9.6';
+export const VERSION='0.9.7';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
