@@ -249,7 +249,7 @@ export const maxBuy=g=>has(g,'queue')?3:2;
 export function shopList(g){return buyable(g).flatMap(k=>Object.keys(rule(g,k).price).map(v=>k+v)).map(c=>({c,price:price(g,c),left:g.supply[c],open:unlocked(g,c[0])}));}
 export function cartError(g,p,cart,coins=p.coins,most=maxBuy(g)){
   if(!Array.isArray(cart)||cart.length>most)return 'Too many chips';if(cart.some(c=>typeof c!=='string'))return 'Not for sale';
-  if(new Set(cart.map(c=>c[0])).size!==cart.length)return 'Pick different colours';
+  if(new Set(cart.map(c=>c[0])).size!==cart.length)return 'Pick different colors';
   for(const c of cart){if(!buyable(g).includes(c?.[0])||rule(g,c[0]).price[val(c)]===undefined)return 'Not for sale';if(!unlocked(g,c[0]))return 'Not on sale yet';if(!g.supply[c])return 'Sold out';}
   if(sum(cart.map(c=>price(g,c)))>coins)return 'Not enough coins';return null;
 }

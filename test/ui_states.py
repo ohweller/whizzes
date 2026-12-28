@@ -81,7 +81,7 @@ with sync_playwright() as p:
     openstate('draw_long')
     for w,h in SIZES:
         pg.set_viewport_size({'width':w,'height':h})
-        for e in pg.evaluate("()=>{const g=__whizz.S().g,o=[],b=document.querySelector('.bar .evt'),m=document.querySelector('.mine');m.lastChild.lastChild.data='12';for(const t of ['Double Dazzle','Safety Goggles',\"Leader's Toast\",'Pocket Money','Rainbow Brew']){b.textContent=t;if(innerWidth!==568&&b.scrollWidth>b.clientWidth)o.push(t+' '+b.scrollWidth+'>'+b.clientWidth)}return o}"):bad.append(('event name cut',w,h,e))
+        for e in pg.evaluate("()=>{const g=__whizz.S().g,o=[],b=document.querySelector('.evt'),m=document.querySelector('.mine');m.lastChild.lastChild.data='12';for(const t of ['Double Dazzle','Safety Goggles',\"Leader's Toast\",'Pocket Money','Rainbow Brew']){b.textContent=t;if(innerWidth!==568&&b.scrollWidth>b.clientWidth)o.push(t+' '+b.scrollWidth+'>'+b.clientWidth)}return o}"):bad.append(('event name cut',w,h,e))
     print('LAYOUT',len(bad));[print(' ',x) for x in bad]
     print('CONTRAST');[print(' ',k,v) for k,v in con.items()]
     # behaviour
