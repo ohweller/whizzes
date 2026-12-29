@@ -31,7 +31,9 @@ function give(g,p,c){if(!g.supply[c])return false;g.supply[c]--;
   if(c==='k1'&&book(g,'k')===5){const q=g.players[(p.id+1)%table(g)];q.bag.push(c);q.rep.push({k:'gift',chip:c,from:p.id});moveStart(g,p,1);}else p.bag.push(c);
   return true;}
 // Like give(), but tells the player when the supply has run out.
-function gain(g,p,c){return give(g,p,c)||(p.rep.push({k:'none',chip:c}),false);}
+function gain(g,p,c){return give(g,p,c)||(p.rep.push({k:'none',chip:c,...late(g)}),false);}
+// Marks a prize that came after the round was scored, so the step screens can show it after the scores.
+const late=g=>g.phase==='shop'||g.phase==='gems'?{late:1}:{};
 export const unlocked=(g,c)=>g.round>=(UNLOCK[c]||1);
 function ask(g,p,a){a.id=++g.askN;p.asks.push(a);}
 export function tailsBetween(a,b){let n=0;for(let t=a;t<b;t++)if(TAILS.has(t%50))n++;return n;}
@@ -174,13 +176,14 @@ function moveStart(g,p,n){for(let i=0;i<n;i++){if(g.cfg.tubes&&p.tube<12)ask(g,p
 function tubesFull(g,p){if(p.tube<12)return;p.asks=p.asks.filter(q=>q.k!=='start'||bump(g,p,'pot'));}
 function bump(g,p,w){
   if(w==='pot'||p.tube>=12){p.start=Math.min(MAX_POS,p.start+1);return;}
-  p.tube++;const t=TUBES[p.tube];if(t.ruby)p.rubies++;if(t.pts)p.pts+=t.pts;if(t.chip)gain(g,p,t.chip);p.rep.push({k:'tube',n:p.tube});
+  p.tube++;const t=TUBES[p.tube];if(t.ruby)p.rubies++;if(t.pts)p.pts+=t.pts;if(t.chip)gain(g,p,t.chip);p.rep.push({k:'tube',n:p.tube,...late(g)});
 }
 const PRIZE=[0,{pts:1},{pts:1,ruby:1},{pts:2,start:1}]; // purple 1: for 1, 2, and 3 or more
 function purplePrize(g,p,n){const v=PRIZE[n];p.pts+=v.pts;p.rubies+=v.ruby||0;p.rep.push({k:'purple',...v});if(v.start)moveStart(g,p,1);}
 // In the last round a start move is only worth something as a tube. Without one, the smaller prize can never come out ahead.
 const prizeChoice=(g,p)=>!isFinal(g)||g.cfg.tubes&&p.tube<12;
-function rollDie(g,p){const f=DIE[rnd(g,table(g),6)];p.rep.push({k:'die',f});
+// by: the color that paid for it. Without one, it is the bonus die for going furthest.
+function rollDie(g,p,by){const f=DIE[rnd(g,table(g),6)];p.rep.push({k:'die',f,...(by&&{by})});
   if(f==='pt1')p.pts++;if(f==='pt2')p.pts+=2;if(f==='ruby')p.rubies++;if(f==='orange')gain(g,p,'o1');if(f==='start')moveStart(g,p,1);}
 function scoreStep(g){
   const P=g.players,n=P.length,order=P.map((_,i)=>P[(g.first+i)%n]),s=g.step++;
@@ -203,11 +206,11 @@ function scoreStep(g){
     const b=book(g,'g'),l2=p.pot.slice(-2).filter(isK('g'));
     if(b===1&&l2.length){p.rubies+=l2.length;p.rep.push({k:'green',ruby:l2.length});}
     if(b===2)for(const x of l2){const o=(val(acts(x))===1?['o1']:val(acts(x))===2?['b1','r1']:['y1','p1']).filter(c=>g.supply[c]>0&&unlocked(g,c[0]));
-      if(o.length===1){give(g,p,o[0]);p.rep.push({k:'gain',chip:o[0]});}else if(o.length)ask(g,p,{k:'pick',opts:o});}
+      if(o.length===1){give(g,p,o[0]);p.rep.push({k:'gain',chip:o[0],by:'g'});}else if(o.length)ask(g,p,{k:'pick',opts:o});}
     if(b===3&&whiteSum(p)===7){const m=sum(p.pot.filter(isK('g')).map(x=>val(acts(x))));if(m){p.pos=Math.min(MAX_POS,p.pos+m);p.pot.at(-1).at=p.pos;p.rep.push({k:'leap',m});}}
     if(b===4&&l2.length&&p.rubies&&(!isFinal(g)||g.cfg.tubes))ask(g,p,{k:'boost',max:Math.min(l2.length,p.rubies)});
     if(b===5&&!isFinal(g)){for(const x of l2)ask(g,p,{k:'next',max:val(acts(x)),opts:[]});nextOpts(p);}
-    if(b===6)for(const x of l2)rollDie(g,p);
+    if(b===6)for(const x of l2)rollDie(g,p,'g');
   }
   if(s===3)for(const p of order){ // purple
     const b=book(g,'p'),q=p.pot.filter(isK('p')),m=q.length;if(!m)continue;
@@ -235,7 +238,7 @@ function scoreStep(g){
   if(s===5){
     for(const p of order){const T=TRACK[score(p)];let v=potPts(p)*(isFinal(g)&&g.cfg.twists.finale?2:1);
       if(p.mode==='shop')v=0;
-      p.pts+=v;p.gotPts=v;p.rep.push({k:'score',pts:v,...(p.bowl?.length&&{bowl:bowlPts(p)})});p.coins=p.mode==='points'?0:T.coins;}
+      p.pts+=v;p.gotPts=v;p.rep.push({k:'score',pts:v,...(p.boom&&{took:p.mode}),...(p.bowl?.length&&{bowl:bowlPts(p)})});p.coins=p.mode==='points'?0:T.coins;}
     if(isFinal(g)){for(const p of order){const v=Math.floor(p.coins/5);if(v){p.pts+=v;p.rep.push({k:'coins',pts:v});}p.cart=[];p.rdone=!(g.cfg.tubes&&gemMoves(g,p).length);}g.phase='gems';return false;}
     for(const p of order)p.cart=p.mode==='points'?[]:null;
     g.phase='shop';
@@ -281,7 +284,7 @@ const count=(p,k,n=1)=>{if(p.tally)p.tally[k]+=n;};
 export function act(g,i,a){const r=act1(g,i,a);if(r.ok){g.players[i].n++;if(a.t==='flask'||a.t==='shake')count(g.players[i],a.t==='flask'?'flask':'shakes');}return r;}
 // The bonus die is settled with the scores. This only marks that its owner has tapped it, so every phone shows the roll together.
 export const dieRound=g=>['shop','gems','over'].includes(g.phase)?g.round:g.round-1;
-function rollShown(g,p){const r=dieRound(g),rep=r===g.round&&g.phase!=='over'?p.rep:p.lastRep||[];if(p.rolled===r||!rep.some(x=>x.k==='die'))return no('Nothing to roll');p.rolled=r;g.n++;return{ok:true};}
+function rollShown(g,p){const r=dieRound(g),rep=r===g.round&&g.phase!=='over'?p.rep:p.lastRep||[];if(p.rolled===r||!rep.some(x=>x.k==='die'&&!x.by))return no('Nothing to roll');p.rolled=r;g.n++;return{ok:true};}
 function act1(g,i,a){
   const p=g.players[i];if(!p)return no('No such player');if(!a||typeof a!=='object')return no('Unknown');
   if(a.t==='answer'){const r=answer(g,p,a);if(!r.ok)return r;g.n++;flow(g);return r;}
@@ -330,7 +333,7 @@ function answer(g,p,a){
     case'aside':{if(!Array.isArray(v)||v.length!==q.chips.length||v.some(x=>!['pot','keep','bag'].includes(x)))return no('Choose for each');
       const keep=[];q.chips.forEach((c,i)=>{if(v[i]==='pot'&&spilling(g,p)){p.placed++;p.bowl.push(c);}else if(v[i]==='pot'){const from=p.pos,m=moveOf(g,p,c);p.dbl=false;p.placed++;p.pos=Math.min(MAX_POS,p.pos+m);p.pot.push({c,at:p.pos,from});}else if(v[i]==='bag')p.bag.push(c);else keep.push(c);});p.aside=keep;return done();}
     case'start':if(v!=='pot'&&v!=='tube')return no('Pick one');{p.asks.shift();const r=p.rubies;bump(g,p,v);tubesFull(g,p);if(g.phase==='gems'&&p.rubies>r)p.rdone=!gemMoves(g,p).length;return{ok:true};}
-    case'pick':if(!q.opts.includes(v))return no('Pick one');if(!give(g,p,v)){const o=q.opts.filter(c=>g.supply[c]);if(gain(g,p,o[0]||v))p.rep.push({k:'gain',chip:o[0]});}else p.rep.push({k:'gain',chip:v});return done();
+    case'pick':if(!q.opts.includes(v))return no('Pick one');if(!give(g,p,v)){const o=q.opts.filter(c=>g.supply[c]);if(gain(g,p,o[0]||v))p.rep.push({k:'gain',chip:o[0],by:'g'});}else p.rep.push({k:'gain',chip:v,by:'g'});return done();
     case'boost':{if(!Number.isInteger(v)||v<0||v>q.max)return no('Bad number');p.asks.shift();p.rubies-=v;if(v)p.rep.push({k:'boost',n:v});moveStart(g,p,v);return{ok:true};}
     case'prize':if(v!=='start'&&v!=='ruby')return no('Pick one');p.asks.shift();purplePrize(g,p,v==='start'?3:2);return{ok:true};
     case'trade':{if(!Number.isInteger(v)||v<0||v>q.max)return no('Bad number');p.asks.shift();if(!v)return{ok:true};
@@ -338,12 +341,12 @@ function answer(g,p,a){
       const R=[0,{c:['k1'],pts:1,ruby:1,s:0},{c:['g1','b2'],pts:3,ruby:0,s:1},{c:['y4'],pts:6,ruby:1,s:2}][v];
       R.c.forEach(c=>gain(g,p,c));p.pts+=R.pts;p.rubies+=R.ruby;p.rep.push({k:'purple',pts:R.pts,ruby:R.ruby,start:R.s});moveStart(g,p,R.s);return{ok:true};}
     case'upgrade':{if(v===null)return done();const o=q.opts[v];if(!o)return no('Pick one');if(!g.supply[o[1]])return no('Sold out');
-      p.pot.find(x=>x.c===o[0]).c=o[1];g.supply[o[0]]++;g.supply[o[1]]--;p.rep.push({k:'gain',chip:o[1]});return done();}
+      p.pot.find(x=>x.c===o[0]).c=o[1];g.supply[o[0]]++;g.supply[o[1]]--;p.rep.push({k:'gain',chip:o[1],by:'p'});return done();}
     case'next':if(v!==null&&!q.opts.includes(v))return no('Pick one');p.asks.shift();if(v!==null){p.pot.find(x=>x.c===v&&!x.nx).nx=1+p.pot.filter(x=>x.nx).length;nextOpts(p);}return{ok:true};
     case'pay':if(typeof v!=='boolean')return no('Pick one');if(v){p.rubies--;p.pos=p.pot.at(-1).at=Math.min(MAX_POS,p.pos+3);}return done();
     case'back':if(v!==null&&!q.opts.includes(v))return no('Pick one');if(v!==null)putBack(g,p,p.pot.splice(p.pot.findIndex(x=>x.c===v),1)[0].c);return done();
     case'hold':if(!Number.isInteger(v)||!q.chips[v])return no('Pick one');p.asks.shift();useHeld(g,p,v);return{ok:true};
-    case'spend':{const e=cartError(g,p,v,q.coins,2);if(e)return no(e);p.asks.shift();for(const c of v){give(g,p,c);p.rep.push({k:'gain',chip:c});}return{ok:true};}
+    case'spend':{const e=cartError(g,p,v,q.coins,2);if(e)return no(e);p.asks.shift();for(const c of v){give(g,p,c);p.rep.push({k:'gain',chip:c,by:'p'});}return{ok:true};}
     case'fizzle':if(v!=='points'&&v!=='shop')return no('Pick one');p.mode=v;return done();
   }
   return no('Unknown');

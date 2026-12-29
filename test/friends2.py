@@ -3,7 +3,7 @@ from friends import *
 with sync_playwright() as pw:
   try:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--disable-features=WebRtcHideLocalIpsWithMdns']);T0=time.time();say=lambda *a:print(round(time.time()-T0),'s',*a,flush=True)
-    code,ps=room(b,4);h,s,j,a=ps;tap(h,'badd');h.wait_for_timeout(200);tap(h,'bedit:0');h.wait_for_timeout(350);h.fill('#bn','Rusty');tap(h,'blvl:bold');h.wait_for_timeout(150);shot(h,'botedit');tap(h,'bsave');h.wait_for_timeout(500)
+    code,ps=room(b,4);h,s,j,a=ps;tap(h,'badd');h.wait_for_timeout(200);tap(h,'bedit:0');h.wait_for_timeout(350);h.fill('#bn','Rusty');tap(h,'bsty:movers');h.wait_for_timeout(150);shot(h,'botedit');tap(h,'bsave');h.wait_for_timeout(500)
     assert 'Rusty' in a.inner_text('.seats'),a.inner_text('.seats');say('bot renamed on every phone');tap(h,'netstart')
     play(ps,lambda S:S[0].get('r',0)>=2 and S[0]['ph']=='draw');shot(a,'five');say('round 2 with 4 people and a bot')
     def clear(p):

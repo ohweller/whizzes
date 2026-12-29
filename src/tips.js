@@ -66,7 +66,7 @@ export function tipsUI(U){ // U: S,ic,btn,chip,st,esc,sheet,cfg,held,mi,save
       <div class="dock">${btn('pznext',P.pick?'Next puzzle':'Skip',P.pick?'go':'')}</div>`;}
   /* the coach on the game screens. It is part of the game's own settings, so in a room only the host can turn it on, for everyone. */
   const on=()=>S.g?.cfg.coach===true,line=h=>`<button class="coach" data-a="coach" aria-label="Coach: ${h.b}. ${h.t}. Tap for more"><b>Coach: ${h.b}</b><span>${h.t}</span></button>`;
-  const now=()=>on()?hint(S.g,U.mi()):null;
+  const now=()=>on()?hint(U.stock(S.g),U.mi()):null;
   const GO={draw:['Stop here','stopyes','Draw anyway','drawyes'],stop:['Draw','drawyes','Stop anyway','stopyes'],buy:['Look again','close','Buy it anyway','buyyes'],empty:['Keep shopping','close','Leave','buyyes'],answer:['Go back','close','Do it anyway','coachgo']};
   const api={
     view:()=>{const t=T();return`<div class="page tips"><header class="top"><button class="close" data-a="tipsx" aria-label="Close">${ic('x')}</button><h1 class="disp">${t.tab==='tips'?'Tips':'Practice'}</h1></header>${seg('tptab',[['tips','Tips'],['practice','Practice']],t.tab,'Page')}${t.tab==='tips'?tips(t):practice()}</div>`;},
@@ -83,7 +83,7 @@ export function tipsUI(U){ // U: S,ic,btn,chip,st,esc,sheet,cfg,held,mi,save
       const check=(w,a,yes)=>{const x=warn(S.g,U.mi(),a);if(x){S.sheet={k:'coach',w,...x};return;}yes();},drawing=()=>on()&&!U.held()&&S.g.phase==='draw'&&S.g.players[U.mi()].st==='draw';
       A.draw=()=>drawing()?check('draw',{t:'draw'},()=>A.drawyes()):was.draw();
       A.stop=()=>drawing()?check('stop',{t:'stop'},()=>A.stopyes()):was.stop();
-      A.buy=()=>{const x=on()?warn(S.g,U.mi(),{t:'buy',cart:S.cart}):null;if(x)S.sheet={k:'coach',w:S.cart.length?'buy':'empty',...x};else was.buy();};
+      A.buy=()=>{const x=on()?warn(U.stock(S.g),U.mi(),{t:'buy',cart:S.cart}):null;if(x)S.sheet={k:'coach',w:S.cart.length?'buy':'empty',...x};else was.buy();};
       A.ans=v=>{let x=null;if(on())try{x=warn(S.g,U.mi(),{t:'answer',v:JSON.parse(decodeURIComponent(v))});}catch{}if(x){S.coachAns=v;S.sheet={k:'coach',w:'answer',...x};}else was.ans(v);};
       A.coachgo=()=>{S.sheet=null;was.ans(S.coachAns);};
       A.coach=()=>{S.sheet={k:'coach'};};

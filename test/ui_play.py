@@ -27,9 +27,9 @@ with sync_playwright() as p:
             els=[e for e in els if not(e=='draw' and s['fc']>.4 and random.random()<.8) and not(e=='stop' and s['fc']<.2 and random.random()<.9)]
             if els:
                 a=random.choice(els)
-                pr=[e for e in els if e.split(':')[0] in('draw','ans','begin','seen','buy','gems','close','stop')]
+                pr=[e for e in els if e.split(':')[0] in('draw','ans','begin','seen','roll','dice','skipst','buy','gems','close','stop')]
                 if pr and random.random()<.75:a=random.choice(pr)
-                pg.evaluate("a=>{const e=[...document.querySelectorAll('[data-a]')].find(e=>e.dataset.a===a&&!e.closest('[inert]'));if(e){e.click();if(Math.random()<.3)e.click()}}",a)
+                pg.evaluate("a=>{const e=[...document.querySelectorAll('[data-a]')].find(e=>e.dataset.a===a&&!e.closest('[inert]'));if(e){const f=()=>e.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));f();if(Math.random()<.3)f()}}",a)
             pg.wait_for_timeout(random.choice([5,20,60,120]))
         print('game',gi,n,rd,'steps',k,s['ph'],s['win'],'over UI',bool(pg.query_selector('[data-a=again]')));c.close()
     print('refreshed',refreshed);print('errors',errs[:5]);b.close()

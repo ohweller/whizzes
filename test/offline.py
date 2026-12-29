@@ -38,7 +38,7 @@ try:
         srv=Srv(('127.0.0.1',WEB),functools.partial(H,directory=TOP));threading.Thread(target=srv.serve_forever,daemon=True).start()
         deploy('bbb2');p.context.set_offline(False);p.reload();build(p,'bbb2');ok('back online: a plain open gets the newest');wait(p)
         deploy('ccc3');seen(p);build(p,'ccc3');assert p.evaluate("__whizz.S().screen")=='home' and p.url==U,p.url;ok('update on the home screen: refreshed by itself, address tidy');
-        p.evaluate(NOEV);p.reload();tap(p,'setup');tap(p,'start');g=p.evaluate("__whizz.S().g.gid");tap(p,'begin');wait(p)
+        p.evaluate(NOEV);p.reload();tap(p,'setup');tap(p,'start');g=p.evaluate("__whizz.S().g.gid");p.wait_for_timeout(700);tap(p,'begin');wait(p)
         deploy('ddd4');seen(p);p.wait_for_selector('#fresh');p.wait_for_timeout(1200);assert p.evaluate(B)=='ccc3';p.screenshot(path=OUT+'/pill.png');ok('update mid-game: only the button')
         p.click('#fresh');build(p,'ddd4');assert p.evaluate("__whizz.S().g.gid")==g;ok('tapped it: new version, same game')
         wait(p);deploy('eee5');seen(p);p.wait_for_selector('#fresh');tap(p,'menu');tap(p,'home');y=p.query_selector('[data-a=leaveyes]');y and y.click();build(p,'eee5');p.wait_for_timeout(300);assert p.evaluate("__whizz.S().screen")=='home' and p.query_selector('[data-a=resume]');ok('ignored it, then went home: refreshed and stayed home, Continue is there')

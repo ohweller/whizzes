@@ -97,3 +97,9 @@ test('3000 random games over every option: no chip lost, every state safe',()=>{
   while(g.phase!=='over'){A.ok(k++<9000,'stuck '+JSON.stringify(o));const w=E.waitingOn(g);A.ok(w.length,'nobody to wait for in '+g.phase+JSON.stringify(o));const i=w[R(w.length)],a=decide(g,i);for(const q of g.players[i].asks.slice(0,1))asked[q.k]=1;used[a?.t]=1;
     const r=E.act(g,i,a);A.ok(r.ok,JSON.stringify([a,r,g.phase,o]));A.ok(soundGame(g),'unsafe in '+g.phase+JSON.stringify(o));A.deepEqual(all(g),want);for(const p of g.players)A.ok(p.rubies>=0);}}
   for(const q of['next','pay','back','hold','spend'])A.ok(asked[q],q+' never came up');A.ok(used.use);});
+
+test('prizes say where they came from: green dice, chips from green and purple, tubes after the scores, and what a fizzle took',()=>{
+  let g=mk({g:6});run(g,0,['g4']);rest(g);A.deepEqual(rep(g,0,'die').map(r=>r.by),[undefined,'g']);
+  g=mk({g:6});run(g,0,['g1']);run(g,1,['r4','r4']);rest(g);A.deepEqual(rep(g,0,'die').map(r=>r.by),['g']);bots(g,g=>g.phase==='shop');A.ok(!E.act(g,0,{t:'roll'}).ok,'a green die is not the bonus die');A.ok(E.act(g,1,{t:'roll'}).ok);
+  g=mk({},{tubes:true});g.players[0].rubies=4;run(g,0,['o1']);rest(g);bots(g,g=>g.phase==='gems');const a=rep(g,0,'tube').length;A.ok(rep(g,0,'tube').every(r=>!r.late));A.ok(E.act(g,0,{t:'gems',plan:['tube']}).ok);const L=g.round>1?g.players[0].lastRep:g.players[0].rep;A.deepEqual(L.filter(r=>r.k==='tube').slice(a).map(r=>r.late),[1]);
+  g=mk({});run(g,0,['w3','w3','w3']);rest(g);while(g.players[0].asks[0]?.k!=='fizzle')bots(g,g=>g.players[0].asks[0]?.k==='fizzle');A.ok(E.act(g,0,{t:'answer',id:g.players[0].asks[0].id,v:'shop'}).ok);bots(g,g=>g.phase==='shop');A.equal(rep(g,0,'score')[0].took,'shop');A.equal(rep(g,1,'score')[0].took,undefined);});

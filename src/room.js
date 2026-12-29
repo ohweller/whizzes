@@ -33,7 +33,7 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 
 export class Room{
   constructor({net,id,name,look,ver,now=Date.now,rand=Math.random,save=()=>{},on=()=>{},older=()=>false,pace=1}){Object.assign(this,{older,net,id,name:cleanName(name)||'Friend',look:cleanLook(look),ver,now,rand,saveFn:save,on,pace});this.born=this.lastTick=now();this.hk=0;this.reset();}
-  reset(){this.mode='off';this.code='';this.lobby=[];this.bots=[];this.cfg=null;this.X=null;this.links=[];this.link=null;this.cands=[];this.offer=null;this.pend=null;this.status='';this.handle?.close();this.handle=null;this.dialH?.close();this.dialH=null;this.scoutH?.close();this.scoutH=null;this.lastHost=0;this.lastDial=-1e9;this.lastBeat=0;this.lastScout=0;this.prev=null;this.freshTill=0;this.botAt=0;this.claiming=false;this.why='';this.cold=false;this.coldTries=0;this.lobbyOk=false;this.reclaim=0;this.retryHost=0;this.want=undefined;this.mine=null;this.claimed=false;}
+  reset(){this.mode='off';this.code='';this.lobby=[];this.bots=[];this.cfg=null;this.X=null;this.links=[];this.link=null;this.cands=[];this.offer=null;this.pend=null;this.next=null;this.status='';this.handle?.close();this.handle=null;this.dialH?.close();this.dialH=null;this.scoutH?.close();this.scoutH=null;this.lastHost=0;this.lastDial=-1e9;this.lastBeat=0;this.lastScout=0;this.prev=null;this.freshTill=0;this.botAt=0;this.claiming=false;this.why='';this.cold=false;this.coldTries=0;this.lobbyOk=false;this.reclaim=0;this.retryHost=0;this.want=undefined;this.mine=null;this.claimed=false;}
   get seat(){return this.X?this.X.ids.indexOf(this.id):-1;}
   self(){return{id:this.id,name:this.name,look:this.look};}
   /* ---- icons ---- */
@@ -120,7 +120,8 @@ export class Room{
     if(r.ok){X.g=g;this.prev=null;}if(!own){X.acks[i]++;}X.errs[i]=r.ok?null:r.err;this.castX();return r;}
   // My own move. Guests keep resending it until the host confirms.
   do(a){if(!this.X||this.seat<0)return{ok:false,err:'No game'};if(this.isHost){if(this.cut())return{ok:false,err:'Reconnecting'};if(this.now()<this.freshTill)return{ok:false,err:'One moment'};return this.apply(this.seat,a,true);}
-    if(this.pend)return{ok:false,err:'Still sending your last move'};this.pend={no:this.X.no,s:this.X.acks[this.seat]+1,a,at:this.now()};this.put(this.link,{t:'act',...this.pend});return{ok:true,wait:true};}
+    if(this.pend){if(this.pend.a.t!=='roll'||this.next)return{ok:false,err:'Still sending your last move'};this.next=a;return{ok:true,wait:true};} // tapping the die never holds up the next move
+    this.pend={no:this.X.no,s:this.X.acks[this.seat]+1,a,at:this.now()};this.put(this.link,{t:'act',...this.pend});return{ok:true,wait:true};}
   cut(){return this.isHost&&this.handle?.up===false&&this.X?.ids.some((id,i)=>id&&i!==this.seat)&&!this.links.some(l=>l.in&&this.now()-l.seen<6000);}
   // A bot can play for someone who is away: true until they are back, 'once' for this round only.
   playFor(i,on){if(this.isHost&&this.X.away.includes(i)){this.X.sub[i]=on==='once'?this.X.g.round:!!on;this.castX();}}
@@ -143,7 +144,7 @@ export class Room{
       if(this.link&&this.link!==l&&cmp(best(l),best(this.link))<=0){l.close();this.cands=this.cands.filter(c=>c!==l);return;}
       if(this.link!==l){const o=this.link;this.link=l;if(o){this.cands=this.cands.filter(c=>c!==o);o.close();}this.hi(this.want);}return;}
     if(l!==this.link)return;this.lastHost=this.now();this.cold=false;this.coldTries=0;
-    if(m.t==='x'){if(!sound(m.x))return;const mine=this.X;if(m.x.ids.indexOf(this.id)<0)return;if(mine&&age(m.x,mine)<0&&this.seat>=0)return;this.X=m.x;this.gotX=this.now();this.offer=null;this.want=undefined;const p=this.pend;if(p&&(p.no!==m.x.no||m.x.acks[this.seat]>=p.s)){this.pend=null;const err=p.no===m.x.no?m.x.errs[this.seat]:null;if(err)this.change('refused',err);}
+    if(m.t==='x'){if(!sound(m.x))return;const mine=this.X;if(m.x.ids.indexOf(this.id)<0)return;if(mine&&age(m.x,mine)<0&&this.seat>=0)return;this.X=m.x;this.gotX=this.now();this.offer=null;this.want=undefined;const p=this.pend;if(p&&(p.no!==m.x.no||m.x.acks[this.seat]>=p.s)){this.pend=null;const n=this.next,err=p.no===m.x.no&&!n?m.x.errs[this.seat]:null;this.next=null;if(err)this.change('refused',err);if(n&&p.no===m.x.no)this.do(n);}
       if(this.pend&&this.pend.s!==m.x.acks[this.seat]+1)this.pend.s=m.x.acks[this.seat]+1;this.store();this.status='';this.change();return;}
     if(m.t==='beat'){this.put(l,{t:'pong',at:m.at});this.tellLook();if(this.X&&(m.no!==this.X.no||m.e!==this.X.e||m.v>this.X.v)){if(this.behind||m.no!==this.X.no||m.e!==this.X.e||this.now()-(this.gotX||0)>1500)this.put(l,{t:'sync'});this.behind=true;}else this.behind=false;if(!m.no&&!this.lobbyOk)this.hi();if(m.no&&!this.X&&!this.offer)this.hi(this.want);if(this.status&&this.X)this.setStatus('');return;}
     if(m.t==='lobby'){this.lobbyOk=true;this.coach=m.cfg?.coach===true;this.X=null;this.lobby=(Array.isArray(m.who)?m.who:[]).slice(0,MAX_PLAYERS).map((n,i)=>({name:cleanName(n),look:cleanLook(m.looks?.[i])}));this.bots=(Array.isArray(m.bots)?m.bots:[]).slice(0,MAX_PLAYERS-1).map(b=>({name:cleanName(b?.name),bot:Object.hasOwn(LEVELS,b?.bot)?b.bot:DEFAULT}));this.status='';this.store();this.change();return;}
@@ -159,7 +160,7 @@ export class Room{
     if(m.t==='moved'){l.close();this.link=null;this.lastDial=-1e9;}
   }
   claimSeat(i){const o=this.offer?.find(q=>q.i===i);if(!o)return;this.want={i,tag:o.tag};this.hi(this.want);}
-  takeOver(){const cold=this.cold,e=this.X.e+(cold&&this.coldTries++<3?0:1),prev={e:this.X.e,v:this.X.v};this.host(e,true,()=>{const X=this.X;this.prev=prev;if(cold)X.sub=X.sub.map(()=>false);X.sub[this.seat]=false;X.e=e;X.host=this.seat;X.v+=1;this.freshTill=this.now()+3500;this.links=[];const p=this.pend;this.pend=null;if(p&&p.no===X.no)this.mine=p.a;});}
+  takeOver(){const cold=this.cold,e=this.X.e+(cold&&this.coldTries++<3?0:1),prev={e:this.X.e,v:this.X.v};this.host(e,true,()=>{const X=this.X;this.prev=prev;if(cold)X.sub=X.sub.map(()=>false);X.sub[this.seat]=false;X.e=e;X.host=this.seat;X.v+=1;this.freshTill=this.now()+3500;this.links=[];const p=this.pend,n=this.next;this.pend=this.next=null;if(p&&p.no===X.no)this.mine=n||p.a;});}
   /* ---- a clock tick, a few times a second ---- */
   tick(){if(this.mode!=='off'&&this.older())return this.letGo(); // before anything else: two tabs share one seat and one id
     const t=this.now(),gap=t-this.lastTick;this.lastTick=t;if(gap>5000)this.wake(gap); // the clock stood still: this phone slept, and nobody else went quiet

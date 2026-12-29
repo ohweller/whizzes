@@ -14,9 +14,10 @@ export function friends(U){ // U: store,esc,btn,ic,sheet,set,cfg(),toast,render,
   const server=()=>{const q=new URLSearchParams(location.search),p=q.get('sig');return p&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?{host:q.has('pub')?'pub.localhost':'127.0.0.1',port:+p,path:'/',secure:false}:{};};
   function open(){net??=peerNet(server());room=new Room({net,id:myId(),name:U.set.name,look:U.look(),ver:U.VERSION,save:(c,d)=>store.set('room.'+c,d),on:hear,older(){const t=this.code&&store.get('tab.'+this.code,null);return!!t&&t!==TAB;}});return room;}
   const lost=()=>navigator.onLine===false?'No internet':'Reconnecting';
-  const NONET='<p class="lead nonet" role="status">You are offline. Playing with friends needs the internet. Playing against bots works without it.</p>';
+  const NONET='<p class="lead nonet" role="status">You are offline. Rooms need the internet. Passing one phone, or playing against bots, works without it.</p>';
   // Says so and stops when the phone has no connection at all.
-  const cut=()=>{if(navigator.onLine!==false)return false;S.sheet={k:'msg',t:'No internet',d:'Playing with friends needs the internet. You can still play against bots.'};return true;};
+  const cut=()=>{if(navigator.onLine!==false)return false;S.sheet={k:'msg',t:'No internet',d:'A room needs the internet. You can still pass one phone, or play against bots.'};return true;};
+  const passBtn=c=>S.want?'':`<h3>All on one phone</h3>${btn('pass','Pass one phone',c)}<p class="note">For a plane or a long drive. Works with no internet.</p>`;
   const mine=c=>store.set('tab.'+c,TAB); // the tab that opened a room last keeps it
   const MSG={lost:['Your seat moved','You opened this room on another phone, so this one let go of the seat.'],twin:['Open somewhere else','This room is open in another tab or window. Carry on there.'],closed:['The room closed','The host left before the game started.']};
   function hear(k,d){if(!room)return;if(room.code)last=room.code;if(k==='version')U.fresh.check(true);if(k==='refused'){U.unstick();U.toast(d||'That move was not allowed');}
@@ -31,14 +32,14 @@ export function friends(U){ // U: store,esc,btn,ic,sheet,set,cfg(),toast,render,
   const codeBox=()=>`<div class="code"><small>Room code</small><b class="disp">${esc(room.code)}</b>${btn('share','Share the link','go')}</div>`;
   const setName=()=>{const v=cleanName(document.querySelector('#nm')?.value??U.set.name);if(!v||v==='You'){U.toast('Type your name first');document.querySelector('#nm')?.focus();return false;}U.set.name=v;store.set('set',U.set);return true;};
   const api={
-    get room(){return room;},get pend(){return!!room?.pend;},pendIs:t=>room?.pend?.a?.t===t,
+    get room(){return room;},get pend(){return!!room?.pend;},pendIs:t=>(room?.next||room?.pend?.a)?.t===t,
     act(a){const r=room.do(a);if(r.ok)sentAt=performance.now();return r;},
     label(i){const X=room?.X;if(!X)return'';return X.sub[i]?'Bot playing':X.away.includes(i)?'Away':'';},
     recent(){const L=saves().slice(0,3);return L.length?`<h3>Your rooms</h3>${L.map(s=>{const g=s.x?.g,h=Math.max(1,Math.ceil((DAY-(Date.now()-s.at))/36e5));return`<button class="row rm" data-a="back2:${s.code}"><b class="disp">${s.code}</b><span class="tx"><span>${g?g.phase==='over'?'Finished':`Round ${+g.round||1} of ${+g.cfg?.rounds||9}`:'Not started'}</span><small>${g?esc(g.players.map(p=>p.name).join(', ')):'Lobby'} · kept ${h} h</small></span><span class="chev">›</span></button>`;}).join('')}`:'';},
     joinView(){return`<div class="page fr"><header class="top"><button class="close" data-a="homeover" aria-label="Back">${ic('x')}</button><h1 class="disp">Play with friends</h1></header>
-      <label class="fld"><span>Your name</span><input id="nm" maxlength="12" autocomplete="nickname" autocapitalize="words" placeholder="Name" value="${U.set.name==='You'?'':esc(U.set.name)}"></label>${U.iconRow()}${U.fresh.offline?NONET:''}
+      <label class="fld"><span>Your name</span><input id="nm" maxlength="12" autocomplete="nickname" autocapitalize="words" placeholder="Name" value="${U.set.name==='You'?'':esc(U.set.name)}"></label>${U.iconRow()}${U.fresh.offline?NONET+passBtn('go big'):''}
       ${S.want?'':btn('newroom','Start a room','go big')}
-      <h3>${S.want?'Room '+esc(S.want):'Or join one'}</h3><div class="join">${S.want?'':`<input id="cd" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code">`}${btn('joinroom','Join',S.want?'go big':'')}</div>${S.want?'':api.recent()}</div>`;},
+      <h3>${S.want?'Room '+esc(S.want):'Or join one'}</h3><div class="join">${S.want?'':`<input id="cd" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code">`}${btn('joinroom','Join',S.want?'go big':'')}</div>${U.fresh.offline?'':passBtn('big')}${S.want?'':api.recent()}</div>`;},
     lobbyView(){const top=`<header class="top"><button class="close" data-a="leaveroom" aria-label="Leave room">${ic('x')}</button><h1 class="disp">${room.offer?'Pick your seat':'Your room'}</h1></header>`;
       if(room.offer)return`<div class="page fr">${top}<p class="lead">This game has started. Which seat is yours?</p>${room.offer.map(o=>`<button class="row" data-a="claim:${o.i}">${U.face(readLook(o.look)||{t:firstTag(o.name),c:o.i},'av')}<span class="tx"><b>${esc(o.name)}</b><span>${o.bot?'A bot has this seat. Take over':o.on?'Playing on another phone':'Away'}</span></span><span class="chev">›</span></button>`).join('')}<p class="note">Taking a seat moves it to this phone.</p></div>`;
       if(!room.lobby.length||room.mode==='opening'||(!room.isHost&&room.status)){const slow=performance.now()-(S.joinAt||0)>14000;return`<div class="page fr">${top}${codeBox()}<div class="hold">${U.fresh.offline?'No internet. Friends rooms need it. This carries on when you are back online.':room.X?'Getting your game back':room.mode==='opening'&&room.status?esc(room.status)+'. Trying again':room.isHost||room.claiming?'Opening your room':slow?'Still looking. Check the code, and that someone has the room open.':'Joining'}</div></div>`;}

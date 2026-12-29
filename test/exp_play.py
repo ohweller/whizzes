@@ -19,7 +19,7 @@ with sync_playwright() as p:
             s=pg.evaluate(STEP)
             if s['wide'] or s['cut']:bad.append((gi,'too big',s['ph'],s['ask']))
             if s['over']:break
-            L=s['L'];act=[a for a in L if a.split(':')[0] in('ans','begin','seen','buy','buyyes','gems','draw','stop','drawyes','stopyes','useyes','use','rebag','aside','spend','close','coachgo','plan','put','autoans','flask')]
+            L=s['L'];act=[a for a in L if a.split(':')[0] in('ans','begin','seen','roll','dice','skipst','buy','buyyes','gems','draw','stop','drawyes','stopyes','useyes','use','rebag','aside','spend','close','coachgo','plan','put','autoans','flask')]
             if s['ask'] and not s['anim']:
                 k=s['ask'];new=k not in seen;seen[k]=seen.get(k,0)+1
                 if new:pg.wait_for_timeout(30);pg.screenshot(path=f'{OUT}/ask-{k}.png')
@@ -28,7 +28,7 @@ with sync_playwright() as p:
                 dead+=1
                 if dead>60:bad.append((gi,'nothing to tap',s));pg.screenshot(path=f'{OUT}/dead{gi}.png');break
             else:dead=0
-            sheet=[a for a in act if a.split(':')[0] in('ans','begin','seen','buyyes','drawyes','stopyes','useyes','close','coachgo','spend','aside','put')]
+            sheet=[a for a in act if a.split(':')[0] in('ans','begin','seen','roll','dice','skipst','buyyes','drawyes','stopyes','useyes','close','coachgo','spend','aside','put')]
             if s['sheet'] and sheet:act=sheet
             elif s['ph']=='shop' and random.random()<.6:act=[a for a in L if a.startswith('chip:')] or act
             elif 'draw' in act:
