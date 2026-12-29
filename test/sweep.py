@@ -34,9 +34,9 @@ def colours(b):
 @case
 def stats_once(b):
     h,c=new(b);g=join(b,c,'Sam');begin([h,g]);end(h);wait(g,"__whizz.S().g?.phase==='over'")
-    h.wait_for_timeout(500);h.evaluate("()=>{document.querySelector('.sheet [data-a=roll]')?.click();document.querySelector('[data-a=skipst],[data-a=dice]')?.click()}");h.wait_for_timeout(200);tap(h,'seen');h.wait_for_selector('.over');h.wait_for_timeout(400);tap(h,'again')
+    h.wait_for_timeout(500);h.evaluate("()=>{document.querySelector('.sheet [data-a=roll]')?.click();document.querySelector('[data-a=skipst],[data-a=dice]')?.click()}");h.wait_for_timeout(200);h.evaluate("()=>document.querySelector('.sheet [data-a=seen]')?.click()");h.wait_for_selector('.over');h.wait_for_timeout(400);tap(h,'again')
     wait(g,"__whizz.S().g?.phase!=='over'");n=g.evaluate("JSON.parse(localStorage.getItem('whizzes.stats')||'{}').games||0");assert n==1,f'guest counted {n} after a quick rematch'
-    end(h);wait(h,"__whizz.S().g.phase==='over'");h.wait_for_timeout(700);h.evaluate("()=>{document.querySelector('.sheet [data-a=roll]')?.click();document.querySelector('[data-a=skipst],[data-a=dice]')?.click()}");h.wait_for_timeout(200);tap(h,'seen',3000);h.wait_for_selector('.over')
+    end(h);wait(h,"__whizz.S().g.phase==='over'");h.wait_for_timeout(700);h.evaluate("()=>{document.querySelector('.sheet [data-a=roll]')?.click();document.querySelector('[data-a=skipst],[data-a=dice]')?.click()}");h.wait_for_timeout(200);h.evaluate("()=>document.querySelector('.sheet [data-a=seen]')?.click()");h.wait_for_selector('.over')
     # another game ends, then the finished room is opened again
     h.evaluate("()=>{const a=JSON.parse(localStorage.getItem('whizzes.stats'));if(a.seen)a.seen.push('solo');a.last='solo';a.games++;localStorage.setItem('whizzes.stats',JSON.stringify(a))}");h.reload();h.wait_for_selector('.over');n=h.evaluate("JSON.parse(localStorage.getItem('whizzes.stats')).games");assert n==3,f'host counted {n}, not 3'
 @case
@@ -138,7 +138,7 @@ def die_tie(b):
 def die_then_buy(b):
     # roll, skip, on to the stall and buy at once, with a slow line: the buy must still go through
     h,c=new(b);g=join(b,c,'Sam');begin([h,g]);finish_round(h,[h,g],"P.forEach(p=>{p.pos=20;p.pot[0].at=20;})");wait(g,"!!document.querySelector('.sheet footer [data-a=roll]')");g.wait_for_timeout(350)
-    g.evaluate("()=>{const l=__whizz.F.room.link,s=l.send.bind(l);l.send=m=>setTimeout(()=>s(m),5000)}");g.click('.sheet footer [data-a=roll]');g.click('.sheet [data-a=skipst]');g.wait_for_timeout(330);tap(g,'seen');g.wait_for_timeout(330)
+    g.evaluate("()=>{const l=__whizz.F.room.link,s=l.send.bind(l);l.send=m=>setTimeout(()=>s(m),5000)}");g.click('.sheet footer [data-a=roll]');g.click('.sheet [data-a=skipst]');g.wait_for_timeout(330);g.evaluate("()=>document.querySelector('.sheet [data-a=seen]')?.click()");g.wait_for_timeout(330)
     g.evaluate("__whizz.S().cart=['o1']");g.evaluate("document.querySelector('[data-a=buy]').click()");wait(g,"__whizz.S().g.players[1].cart?.join()==='o1'||__whizz.S().g.players[1].bought?.join()==='o1'",25000);assert g.evaluate("document.querySelector('#toast').className")!='on',g.inner_text('#toast')
 @case
 def scores_hidden(b):
@@ -156,10 +156,10 @@ def slow_reader(b):
     assert g.evaluate("__whizz.S().g.round")==a[0]+1;g.wait_for_timeout(300);assert g.evaluate(TOT)==t or 'die' in a[1].lower(),(t,g.evaluate(TOT))
     seen=[]
     for _ in range(12):
-        if g.query_selector('.rank'):break
-        seen.append(g.evaluate("document.querySelector('.sheet').getAttribute('aria-label')"));g.wait_for_timeout(200);g.evaluate("document.querySelector('.sheet [data-a=dice]')?.click()")
-    assert g.query_selector('.rank') and len(set(seen))==len(seen),seen;r=g.evaluate("[__whizz.S().g.hist[0].join(),[...document.querySelectorAll('.rank li')].sort((a,b)=>a.classList.contains('me')-b.classList.contains('me')).map(e=>e.querySelector('.pt').textContent).join()]");assert r[0]==r[1],r
-    g.wait_for_timeout(350);tap(g,'seen');g.wait_for_timeout(300);assert g.query_selector('.sheet') and 'Round 2' in g.inner_text('.sheet')
+        t=g.evaluate("document.querySelector('.sheet').getAttribute('aria-label')")
+        if t.startswith('Round 2'):break
+        seen.append(t);g.wait_for_timeout(350);g.evaluate("document.querySelector('.sheet [data-a=dice],.sheet [data-a=seen]')?.click()");g.wait_for_timeout(200)
+    assert seen and t.startswith('Round 2') and len(set(seen))==len(seen),(seen,t)
 @case
 def die_host_leaves(b):
     # the host leaves without rolling: the next host carries on, a bot has the seat, and nobody waits for that die

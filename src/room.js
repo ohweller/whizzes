@@ -122,7 +122,7 @@ export class Room{
     if(r.ok){X.g=g;this.prev=null;}if(!own){X.acks[i]++;}X.errs[i]=r.ok?null:r.err;this.castX();return r;}
   // My own move. Guests keep resending it until the host confirms.
   do(a){if(!this.X||this.seat<0)return{ok:false,err:'No game'};if(this.isHost){if(this.cut())return{ok:false,err:'Reconnecting'};if(this.now()<this.freshTill)return{ok:false,err:'One moment'};return this.apply(this.seat,a,true);}
-    if(this.pend){if(this.pend.a.t!=='roll'||this.next)return{ok:false,err:'Still sending your last move'};this.next=a;return{ok:true,wait:true};} // tapping the die never holds up the next move
+    if(this.pend){if(a.t==='roll'&&this.pend.a.t==='roll')return{ok:true,wait:true};if(this.pend.a.t!=='roll'||this.next)return{ok:false,err:'Still sending your last move'};this.next=a;return{ok:true,wait:true};} // tapping the die never holds up the next move
     this.pend={no:this.X.no,s:this.X.acks[this.seat]+1,a,at:this.now()};this.put(this.link,{t:'act',...this.pend});return{ok:true,wait:true};}
   cut(){return this.isHost&&this.handle?.up===false&&this.X?.ids.some((id,i)=>id&&i!==this.seat)&&!this.links.some(l=>l.in&&this.now()-l.seen<6000);}
   // A bot can play for someone who is away: true until they are back, 'once' for this round only.

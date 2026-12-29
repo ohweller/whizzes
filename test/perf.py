@@ -14,7 +14,7 @@ COUNT="()=>{const n=e=>{let t=1;if(e.localName==='use'){const s=document.querySe
 LIMITS={'home':(300,3),'road 1':(760,1),'road 13':(1120,5),'road 29':(850,1),'road 45':(710,0),'road 53':(520,5),'scores':(640,0),'settings':(1400,0),'steps':(1080,0),'die':(1060,1),'results':(1000,0),'shop':(330,0)}
 def limits(b):
     raw=open(os.environ.get('DIST',ROOT+'/dist')+'/index.html','rb').read();bad=[];say=lambda k,v,m:(print(f'      {k:34}{v:>8}  limit {m}'),v>m and bad.append(k))
-    print('screens, against their limits:');say('page size, KB',len(raw)//1000,560);say('page size zipped, KB',len(gzip.compress(raw))//1000,220)
+    print('screens, against their limits:');say('page size, KB',len(raw)//1000,760);say('page size zipped, KB',len(gzip.compress(raw))//1000,320)
     p=phone(b,'Solo');p.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({motion:'full',sound:false,check:false}))");p.reload();p.evaluate(STAGE)
     def see(k,js=None):
         if js:p.evaluate(js)

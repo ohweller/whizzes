@@ -1,9 +1,9 @@
 // The engine that plays the computer players in botbook.js. They use only what a person at the table could know:
 // what everyone has bought, but never the order of a bag.
 import {TRACK,BOOKS,UNLOCK,TUBES} from './data.js';
+import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';import {closer,canClose} from './closer.js';import {load,brainShop,brainDraw,brainPeek,knowsShop,knowsDraw} from './brain.js';
 import {RATING,potBonus,chipBonus,thriftBonus,extraMove,pickSpace} from './essencebots.js';
 import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden,twinsOk,secondOff} from './engine.js';
-import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';import {closer,canClose} from './closer.js';import {load,brainShop,brainDraw,brainPeek,knowsShop,knowsDraw} from './brain.js';
 // Lists the levels. The level:style names and the names from earlier versions are in here too, so every
 // Object.hasOwn(LEVELS,bot) check accepts them, but they stay out of Object.keys and Object.entries.
 export const LEVELS={},STYLES=STYLE_BLOCKS;export {DEFAULT};
@@ -170,7 +170,7 @@ function usual(g,i,rand=Math.random,level){
     return{t:r===0||drawGain(g,p,rivalry(g,p,lv.watches))>-now(g,lv.bravery)-brave?'draw':'stop'};
   }
   // A style is a taste in shopping, so only the plain Expert shops with its net.
-  if(g.phase==='shop'&&!p.cart)return{t:'buy',cart:lv.brain&&lv.style==='balanced'&&knowsShop(g)?brainShop(g,i):shop(g,p,lv,rand)};
+  if(g.phase==='shop'&&!p.cart)return{t:'buy',cart:lv.brain&&lv.style==='balanced'&&knowsShop(g)?brainShop(g,i,shop(g,p,lv,rand)):shop(g,p,lv,rand)};
   if(g.phase==='gems'&&!p.rdone){const s={r:p.rubies,flask:p.flask,tube:p.tube,start:p.start},plan=[];for(let k=0;k<20;k++){const m=gemMoves(g,p,s);if(!m.length)break;
       const plan1=Array.isArray(lv.rubies)?now(g,lv.rubies):'mixed',tube=()=>{const t=TUBES[s.tube+1];return m.includes('tube')&&(t.pts||(t.chip?chipV(g,t.chip):1))+(s.tube>5?.25*left(g):0)>wStart(g);};
       let x=null;if(isFinal(g))x=m.includes('tube')&&(TUBES[s.tube+1].pts||0)>1?'tube':null;

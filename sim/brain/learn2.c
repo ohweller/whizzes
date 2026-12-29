@@ -7,7 +7,8 @@
 static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec*1e-9;}
 static Net N,E,PN,G_,M1,M2;static int gn;static int64_t gt;static double LR;
 static void adam(void){float*restrict w=(float*)&N,*restrict e=(float*)&E,*restrict g=(float*)&G_,*restrict m1=(float*)&M1,*restrict m2=(float*)&M2;gt++;const float inv=1.f/gn,c1=1/(1-pow(.9,gt)),c2=1/(1-pow(.999,gt)),lr=LR,ed=gt<3000?.995f:.9995f;
-  for(size_t i=0;i<NWT;i++){const float x=g[i]*inv;m1[i]=.9f*m1[i]+.1f*x;m2[i]=.999f*m2[i]+.001f*x*x;w[i]-=lr*(m1[i]*c1/(sqrtf(m2[i]*c2)+1e-7f)+1e-4f*w[i]);e[i]=ed*e[i]+(1-ed)*w[i];}memset(g,0,sizeof G_);gn=0;}
+  static size_t from=1;if(from==1)from=getenv("HEADS")?offsetof(Net,h)/sizeof(float):0;
+  for(size_t i=from;i<NWT;i++){const float x=g[i]*inv;m1[i]=.9f*m1[i]+.1f*x;m2[i]=.999f*m2[i]+.001f*x*x;w[i]-=lr*(m1[i]*c1/(sqrtf(m2[i]*c2)+1e-7f)+1e-4f*w[i]);e[i]=ed*e[i]+(1-ed)*w[i];}memset(g,0,sizeof G_);gn=0;}
 static double LS[NH];static uint64_t LN[NH];
 static void fit(int hd,const float*x,float y){const Net*n=&N;const Head*d=&n->h[hd];Head*gd=&G_.h[hd];float s[H1],t[H2],z=d->cb;netL1(n,x,s);memcpy(t,d->bb,sizeof t);for(int h=0;h<H1;h++){const float v=s[h];if(v<=0)continue;z+=v*d->c2[h];for(int j=0;j<H2;j++)t[j]+=v*d->b[h][j];}for(int j=0;j<H2;j++)if(t[j]>0)z+=t[j]*d->c[j];
   const float e=sigm(z)-y;LS[hd]+=e*e;LN[hd]++;gd->cb+=e;float dt[H2],ds[H1]={0};for(int j=0;j<H2;j++){dt[j]=t[j]>0?e*d->c[j]:0;if(t[j]>0)gd->c[j]+=e*t[j];gd->bb[j]+=dt[j];}

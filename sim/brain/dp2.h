@@ -9,7 +9,7 @@ static const uint32_t Z1[NCHIP]={0x9e3779b1,0x85ebca77,0xc2b2ae3d,0x27d4eb2f,0x1
 static const uint32_t Z2[NCHIP]={0x243f6a89,0x85a308d3,0x13198a2f,0x03707345,0xa4093823,0x299f31d1,0x082efa99,0xec4e6c89,0x452821e7,0x38d01377,0xbe5466cf,0x34e90c6d,0xc0ac29b7,0xc97c50dd,0x3f84d5b5,0xb5470917,0x9216d5d9,0x8979fb1b};
 #define LFN 4096
 typedef struct{uint32_t a,b,gen;float v;}LE;
-static struct{int cn[NCHIP],tot,bk[NCOL],calm,sugar,ev,np0;LE leaf[LFN];float(*fn)(const View*v,int fl);int full;}DP;
+static struct{int cn[NCHIP],tot,bk[NCOL],calm,sugar,ev,up;LE leaf[LFN];float(*fn)(const View*v,int fl);int full;}DP;
 static void dpInit(void){if(!TT)TT=calloc(TN,sizeof(TE));}
 static int STEPS,CAP=3000;__attribute__((constructor)) static void capEnv(void){if(getenv("CAP"))CAP=atoi(getenv("CAP"));} // when a look-ahead takes more than CAP steps it is given up and done again with fewer free draws
 static void dpNew(void){GEN++;STEPS=0;}
@@ -21,7 +21,8 @@ static float leafOf(const St*s,int boom,int saved){View v={.boom=boom,.saved=sav
   const int g1=l1>3,g2=l2>3;v.gl=g1+g2;if(DP.bk[K_g]==2)v.gv=(g1?1<<(l1-4):0)+(g2?1<<(l2-4):0);
   v.dpos=pos;if(DP.bk[K_g]==3&&s->ws==7)pos=imin(MAX_POS,pos+OUTOF(C_g1)+2*OUTOF(C_g2)+4*OUTOF(C_g4));v.pos=pos;
   if(DP.ev>=0){int in=DP.tot-s->n;if(DP.ev==E_tidy&&!boom&&s->ws<=4)v.xr++;if(DP.ev==E_longpour&&in>=8)v.xp++,v.xr++;if(DP.ev==E_daredevil&&!boom&&(s->ws==6||s->ws==7))v.xp+=2;if(DP.ev==E_rainbow){int m=0;for(int c=0;c<NCHIP;c++)if(OUTOF(c))m|=1<<COL[c];if(__builtin_popcount(m)>=4)v.xp+=3;}}
-  const uint32_t a=v.pos|v.dpos<<6|boom<<12|saved<<13|v.gl<<14|v.gv<<16|v.pm<<20|imin(15,v.kk)<<22|s->fl<<26,b=v.xp|v.xr<<8;LE*e=&DP.leaf[(a*0x9e3779b1u^b*0x85ebca77u)>>20];if(e->gen==GEN&&e->a==a&&e->b==b)return e->v;
+  if(DP.up&&v.pm){bool o=false,w=false;for(int c=0;c<NCHIP;c++)if(STEP1[c]&&OUTOF(c))STEP1[c]==1?(o=true):(w=true);v.up=upOf(v.pm,o,w);}
+  const uint32_t a=v.pos|v.dpos<<6|boom<<12|saved<<13|v.gl<<14|v.gv<<16|v.pm<<20|imin(15,v.kk)<<22|s->fl<<26,b=v.xp|v.xr<<8|v.up<<14;LE*e=&DP.leaf[(a*0x9e3779b1u^b*0x85ebca77u)>>20];if(e->gen==GEN&&e->a==a&&e->b==b)return e->v;
   const float r=DP.fn(&v,s->fl);*e=(LE){a,b,GEN,r};return r;}
 #define DEC(d) ((d)&15?(d)-1:(d))
 static float dpVal(const St*s,int d);
@@ -67,7 +68,7 @@ static float dpVal(const St*s,int d){NODES++;if(++STEPS>CAP&&SMAX&&!DP.full)retu
   *e=(TE){a,b,GEN,v};return v;}
 static void tailMean(const St*s){int m=0,n=0;for(int c=0;c<NCHIP;c++)if(COL[c]!=K_w)m+=s->rem[c]*VAL[c],n+=s->rem[c];TMEAN=n?(m*8+n/2)/n:8;}
 IN int codeOf(int c){return COL[c]==K_w?VAL[c]:COL[c]==K_g&&DP.bk[K_g]!=3?(DP.bk[K_g]==2?(VAL[c]==4?6:3+VAL[c]):4):0;}
-static void dpGame(const Game*g,const Player*p){memcpy(DP.bk,g->bk,sizeof DP.bk);DP.calm=has(g,E_calm);DP.sugar=has(g,E_sugar);DP.ev=g->event;DP.tot=fullCnt(p,DP.cn);dpNew();}
+static void dpGame(const Game*g,const Player*p){memcpy(DP.bk,g->bk,sizeof DP.bk);DP.calm=has(g,E_calm);DP.sugar=has(g,E_sugar);DP.ev=g->event;DP.up=g->bk[K_p]==4&&!isFinal(g);DP.tot=fullCnt(p,DP.cn);dpNew();}
 static void stFrom(const Player*p,St*s){memset(s,0,sizeof*s);for(int c=0;c<NCHIP;c++)s->rem[c]=p->cnt[c];s->n=p->nbag;if(p->nask&&p->ask[0].k==Q_PEEK)for(int q=0;q<p->ask[0].n;q++){s->rem[p->ask[0].opt[q]]++;s->n++;}
   for(int c=0;c<NCHIP;c++)s->h+=Z1[c]*s->rem[c],s->h2+=Z2[c]*s->rem[c];s->pos=p->pos;s->ws=p->wsum;s->fresh=p->fresh;s->dbl=p->dbl;s->sh=p->shield;s->fl=p->flask;s->fa=DP.bk[K_y]==2&&p->naside?VAL[p->aside[0]]:0;const int n=p->npot;
   s->l1=n?codeOf(p->pot[n-1].c):0;s->l2=n>1?codeOf(p->pot[n-2].c):0;s->l3=n>2&&s->fl?codeOf(p->pot[n-3].c):0;if(DP.bk[K_r]!=3){if(s->l2<4)s->l2=0;if(s->l3<4)s->l3=0;}s->dw=n&&s->l1&&s->l1<4?p->pot[n-1].d:0;

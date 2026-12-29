@@ -16,7 +16,7 @@ import {fresh} from './fresh.js';
 import {passUI} from './pass.js';
 import {essenceUI,FLASK} from './essenceui.js';
 import {HELPERS} from './essence.js';
-export const VERSION='0.9.26';
+export const VERSION='0.9.27';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna','Bram'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -117,7 +117,7 @@ function rival(g,p,hide){let[k,t]=PSTATE(p);const lb=S.net&&k==='draw'&&F.label(
   return`<button class="rv s-${k}" data-a="rival:${p.id}" aria-label="${esc(p.name)}, ${t}${hide?'':`, space ${E.score(p)}`}${k==='draw'&&!hide?`, whites ${h} of ${L}`:''}, ${plural(p.pts,'point')}${leads(g,p)?', in the lead':''}. Tap to see their pot"><span class="nm">${dot(p)}<b>${esc(p.name)}</b>${HS.faceOf(p,24)}</span><span class="sp">${hide?'Drawing':`Space ${E.score(p)}`}${lead(g,p)}</span><small class="${k==='draw'&&!hide&&h>=L-1?'hot':''}">${say}</small></button>`;}
 // What each event does, short enough for one line.
 const EVLINE={stampede:'First fizzle ends the round',raccoon:'A raccoon has one of your chips',bets:'Guess how many pots fizzle',tailwind:'First chip moves 2 extra',calm:'White limit is 1 higher',sale:'Every chip costs 1 less',queue:'You may buy 3 chips',dazzle:'Top 2 safe pots roll the bonus die',tidy:'Stop on 4 whites or less for a ruby',rainbow:'4 colors in your pot: 3 points',longpour:'8 chips in your pot: 1 point, 1 ruby',fog:'Rival pots are hidden',sugar:'Every 4 moves 5',daredevil:'Stop on 6 or 7 whites for 2 points',samples:'2 free pumpkins or a ruby',clean:'2 rubies to throw out a white 1',headstart:'3 extra spaces or a ruby',swap:'Swap a pumpkin for a blue or red',underdog:'Last place got a ruby and pumpkin'};
-const barHTML=(g,m)=>`<div class="bar"><button class="rd" data-a="menu" aria-label="Menu and scores"><b>${E.isFinal(g)?'Last round':`Round ${g.round}`}</b>${E.isFinal(g)?'':`<small>of ${g.cfg.rounds}</small>`}</button>${trip()}<button class="mine ${leads(g,m)?'first':''}" data-a="menu" aria-label="${plural(m.pts,'point')}, ${plural(m.rubies,'ruby')}${leads(g,m)?', you are in the lead':''}">${star(m.pts)}${gem(m.rubies)}</button></div>`;
+const barHTML=(g,m)=>`<div class="bar ${m.pts>99||m.rubies>9?'lots':''}"><button class="rd" data-a="menu" aria-label="Menu and scores"><b>${E.isFinal(g)?'Last round':`Round ${g.round}`}</b>${E.isFinal(g)?'':`<small>of ${g.cfg.rounds}</small>`}</button>${trip()}<button class="mine ${leads(g,m)?'first':''}" data-a="menu" aria-label="${plural(m.pts,'point')}, ${plural(m.rubies,'ruby')}${leads(g,m)?', you are in the lead':''}">${star(m.pts)}${gem(m.rubies)}</button></div>`;
 const DONE={climber:'You move further',edge:'Your next safe chip scores',scrap:'A white 1 is out until the round ends'};
 const HS=essenceUI({S,esc,btn,ic,chip,star,gem,plural,cname,sheet:(...a)=>sheet(...a)});
 const evHTML=g=>{const e=g.event&&EVENTS[g.event];return e?`<button class="evt" data-a="event" aria-label="${esc(e.t)}: ${esc(e.d)}"><b>This round</b> ${esc(PS.on()&&g.event==='raccoon'&&me().stash?`A raccoon has your ${cname(me().stash)}`:EVLINE[g.event]||e.t)}</button>`:'';};
@@ -314,7 +314,7 @@ const latePop=()=>{const p=holdout();return p?`<div class="wait bpop" ${waitSecs
 const waitLine=m=>`<span class="waitl">${m.boom?'You fizzled':S.g.phase==='event'?'You are ready':'You stopped'}</span>`;
 function waitView(doing){const g=S.g,b=overdue(),h=holdout();
   const w=E.waitingOn(g).filter(i=>i!==mi()),late=g.players.filter(p=>w.includes(p.id)),done=g.players.filter(p=>!w.includes(p.id)),row=(p,x)=>`<li class="${x?'late':''}">${dot(p)}<b>${p.id===mi()?'You':esc(p.name)}</b><span>${x?esc(S.net&&F.label(p.id)||doing):'Done'}</span></li>`;
-  return`<div class="page waitp"><h1 class="disp">${b?`Waiting for ${esc(b.name)}`:late.some(human)?'Waiting for the others':'Nearly there'}</h1>${b&&doing==='Still shopping'?`<p class="lead"><span>${esc(b.name)}</span> <span class="wx">${excuse()}</span></p>`:''}${h?`<div class="wclock" ${b?'':'hidden'} aria-hidden="true">${clock(waitSecs())}</div>`:''}<ol>${late.map(p=>row(p,1)).join('')}${done.map(p=>row(p,0)).join('')}</ol></div>`;}
+  return`<div class="page waitp"><h1 class="disp">${b?`Waiting for ${esc(b.name)}`:late.some(human)?'Waiting for the others':'Nearly there'}</h1>${b&&doing==='Still shopping'?`<p class="lead"><span>${esc(b.name)}</span> <span class="wx">${excuse()}</span></p>`:''}${h?`<div class="wclock" ${b?'':'hidden'} aria-hidden="true">${clock(waitSecs())}</div>`:''}<ol>${late.map(p=>row(p,1)).join('')}${done.map(p=>row(p,0)).join('')}</ol>${S.net?btn('menu','Scores and menu'):''}</div>`;}
 // One clock, once a second, and only while something on screen needs it: a wait to count, or someone else's die to roll.
 let ticking=0;
 function tick(){if(ticking||!$('.wclock,.cube.idle'))return;ticking=setTimeout(()=>{ticking=0;const c=$('.wclock'),x=$('.wx');if(c&&S.g){c.textContent=clock(waitSecs());if(x)x.textContent=excuse();}if($('.wclock[hidden],.bpop[hidden]')&&overdue())render();
@@ -407,7 +407,7 @@ function humanDraw(){if(held()||S.g.phase!=='draw'||me().st!=='draw')return;cons
   if(S.net){busy=true;clearTimeout(animT);S.anim={k:'shake'};render();fx.play('bag');setTimeout(()=>{if(!S.net||S.g.gid!==g.gid||!doAct({t:'draw'}))F0();},quick()?90:220);return;}
   if(E.lockstep(S.g)){if(doAct({t:'draw'})){if((me().drawN||0)>n){busy=true;reveal(me().lastDrawn,at);}else render();loop();}return;}
   busy=true;clearTimeout(animT);S.anim={k:'shake'};render();fx.play('bag');
-  setTimeout(()=>{if(S.g!==g||S.screen!=='game'||mi()!==seat){if(S.g===g){busy=false;S.anim=null;}return;}const before=me().pos;if(doAct({t:'draw'}))reveal(me().lastDrawn,before);else{busy=false;S.anim=null;}loop();},quick()?90:260);}
+  setTimeout(()=>{if(S.g!==g||S.screen!=='game'||mi()!==seat){if(S.g===g){busy=false;S.anim=null;}return;}const before=me().pos;if(doAct({t:'draw'}))reveal(me().lastDrawn,before);else F0();loop();},quick()?90:260);}
 function loop(){clearTimeout(timer);if(S.screen!=='game'||!S.g)return;const g=S.g;if(g.phase==='over')return;if(PS.on()){PS.loop();return;}
   if(S.net){const w=onlyMe();if(w&&!wasWaiting){chime();if(document.hidden)document.title='Your turn! '+TITLE;}wasWaiting=w;return;}
   const wait=E.waitingOn(g),bots=wait.filter(i=>i>0);const meWait=wait.length===1&&wait[0]===0&&g.phase==='draw'&&me().placed>0&&S.intro>=g.round;if(meWait&&!wasWaiting&&!E.lockstep(g)){chime();if(document.hidden)document.title='Your turn! '+TITLE;}wasWaiting=meWait;

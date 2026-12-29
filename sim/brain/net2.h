@@ -4,7 +4,7 @@
 #include "brain.h"
 #define PB 47
 #define VX 72
-#define NI (4*PB+2*VX+4)
+#define NI (4*PB+2*VX+24)
 #define H1 64
 #define H2 16
 #define NH 18
@@ -24,10 +24,12 @@ static float netV(const Net*n,int hd,const float*x){float s[H1];netL1(n,x,s);ret
 // ---- what anyone at the table can see
 IN int fullCnt(const Player*p,int*cn){int n=0;memcpy(cn,p->cnt,sizeof(int)*NCHIP);for(int q=0;q<p->npot;q++)cn[p->pot[q].c]++;for(int q=0;q<p->naside;q++)cn[p->aside[q]]++;if(p->nask&&p->ask[0].k==Q_PEEK)for(int q=0;q<p->ask[0].n;q++)cn[p->ask[0].opt[q]]++;for(int c=0;c<NCHIP;c++)n+=cn[c];return n;}
 // How a pot would count if its drawing ended here. xp, xr: points and rubies it earns beyond what is already on the score
-typedef struct{int pos,dpos,boom,saved,out,ws,kk,gl,gv,pm,xp,xr;}View;
+typedef struct{int pos,dpos,boom,saved,out,ws,kk,gl,gv,pm,xp,xr,up;}View; // up: how much the best purple 4 upgrade in the pot adds
+IN int upOf(int m,bool one,bool two){return m>2&&one?3:m>1&&two?2:m>0&&one?1:0;}
+static const int8_t STEP1[NCHIP]={1,2,0,1,2,0,0,0,0,1,2,0,0,0,0,1,2,0}; // chips purple 4 can upgrade, by size
 static void viewOf(const Game*g,const Player*p,View*v){const int*bk=g->bk;int pos=p->pos,np=p->npot,l1=np?p->pot[np-1].c:NONE,l2=np>1?p->pot[np-2].c:NONE;
   for(int i=0;i<p->naside;i++){pos=imin(MAX_POS,pos+(VAL[p->aside[i]]==4&&has(g,E_sugar)?5:VAL[p->aside[i]])*(!i&&p->dbl?2:1));l2=l1;l1=p->aside[i];}
-  v->boom=p->boom;v->saved=p->saved;v->out=p->st==ST_OUT;v->ws=p->wsum;v->kk=p->pc[K_k];v->pm=imin(3,p->pc[K_p]);v->gl=v->gv=v->xp=v->xr=0;
+  v->boom=p->boom;v->saved=p->saved;v->out=p->st==ST_OUT;v->ws=p->wsum;v->kk=p->pc[K_k];v->pm=imin(3,p->pc[K_p]);v->gl=v->gv=v->xp=v->xr=v->up=0;if(bk[K_p]==4&&!isFinal(g)&&v->pm){bool o=false,w=false;for(int i=0;i<np;i++){o|=STEP1[p->pot[i].c]==1;w|=STEP1[p->pot[i].c]==2;}v->up=upOf(v->pm,o,w);}
   const int g1=l1!=NONE&&COL[l1]==K_g,g2=l2!=NONE&&COL[l2]==K_g;if(bk[K_g]!=3)v->gl=g1+g2;if(bk[K_g]==2)v->gv=(g1?VAL[l1]:0)+(g2?VAL[l2]:0);
   v->dpos=pos;if(bk[K_g]==3&&p->wsum==7){int m=0;for(int i=0;i<np;i++)if(COL[p->pot[i].c]==K_g)m+=VAL[p->pot[i].c];pos=imin(MAX_POS,pos+m);}v->pos=pos;
   if(bk[K_p]==3)for(int i=0;i<np;i++)if(COL[p->pot[i].c]==K_p)v->xp+=imin(3,T_COINS[p->pot[i].at]/10);
@@ -40,7 +42,7 @@ static const int8_t VK[NCHIP]={0,1,2,3,4,5,-1,-1,6,7,8,9,-1,-1,-1,10,11,12}; // 
 IN void bagVers(float*y,const int*bk,const int*cn){for(int c=0;c<NCHIP;c++)if(VK[c]>=0)y[VK[c]*4+bk[COL[c]]-1]+=cn[c]*.5f;}
 IN void moneyFacts(float*q,int d,int gap,int rub,int flask,int pts,int top){q[22]=gap*.1f;q[23]=tanhf(gap/3.f);q[24]=rub*.25f;q[25]=flask;q[27]=rub&1;q[28]=tailsBetween(pts,top)*.2f;}
 IN void viewFacts(float*x,const View*v,int fin){const int t=imin(LAST,v->pos+1);
-  x[30]=v->out;x[31]=v->boom;x[32]=(v->pos-15)*.08f;x[33]=T_PTS[t]*.2f;x[34]=(fin?T_COINS[t]/5:T_COINS[t])*(fin?.2f:.08f);x[35]=T_RUBY[t];x[36]=v->out?0:v->ws*.15f;x[37]=v->kk*.5f;x[38]=v->gl*.5f;x[39]=v->pm==1;x[40]=v->pm==2;x[41]=v->pm>=3;x[44]=v->saved;x[45]=v->gv*.2f;x[46]=(v->pos-v->dpos)*.2f;}
+  x[30]=v->out;x[31]=v->boom;x[32]=(v->pos-15)*.08f;x[33]=T_PTS[t]*.2f;x[34]=(fin?T_COINS[t]/5:T_COINS[t])*(fin?.2f:.08f);x[35]=T_RUBY[t];x[36]=v->out?0:v->ws*.15f;x[37]=v->kk*.5f;x[38]=v->gl*.5f;x[39]=v->pm==1;x[40]=v->pm==2;x[41]=v->pm>=3;x[29]=v->up*.4f;x[44]=v->saved;x[45]=v->gv*.2f;x[46]=(v->pos-v->dpos)*.2f;}
 IN void viewVers(float*y,const int*bk,const View*v){y[52+bk[K_g]-1]+=v->gl*.5f;y[56+bk[K_g]-1]+=v->gv*.2f;if(v->pm)y[60+(bk[K_p]-1)*3+v->pm-1]+=1;}
 typedef struct{int T,fin,kind,pts[4],rub[4],top,best;View v[4];int slot[4];}Tab; // pts = with xp
 // me's extra points e change every gap. Fills the parts of x that depend on points, rubies, flask
@@ -55,5 +57,5 @@ static void facts(const Game*g,int me,int kind,const uint8_t*it,int nit,float*x,
   for(int d=0;d<T;d++){const int j=(me+d)%T,s=d==0?0:d==1?1:d==T-1?2:3;t->slot[d]=s;const Player*p=&g->p[j];float*q=x+s*PB,*y=d?rv:me2;int cn[NCHIP],n=fullCnt(p,cn);if(!d)for(int k=0;k<nit;k++)cn[it[k]]++,n++;
     bagFacts(q,cn,n,p->start);bagVers(y,g->bk,cn);if(kind)q[29]=d?p->coins*.08f-1:0;else{viewFacts(q,&t->v[j],t->fin);viewVers(y,g->bk,&t->v[j]);}}
   money(t,me,t->pts[me],t->rub[me],g->p[me].flask,g,x);if(t->fin&&!kind)finals(t,me,g->bk,t->pts[me],t->rub[me],&t->v[me],x);
-  float*z=x+4*PB+2*VX;z[2]=T==2;z[3]=T==3;}
+  float*z=x+4*PB+2*VX;z[2]=T==2;z[3]=T==3;for(int k=0;k<5;k++)z[4+k*4+g->bk[VC[k]]-1]=1;}
 static void mirror(float*x){float t[PB];memcpy(t,x+PB,sizeof t);memcpy(x+PB,x+2*PB,sizeof t);memcpy(x+2*PB,t,sizeof t);}
