@@ -1,9 +1,9 @@
 // The engine that plays the computer players in botbook.js. They use only what a person at the table could know:
 // what everyone has bought, but never the order of a bag.
 import {TRACK,BOOKS,UNLOCK,TUBES} from './data.js';
-import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';import {closer,canClose} from './closer.js';
 import {RATING,potBonus,chipBonus,thriftBonus,extraMove,pickSpace} from './essencebots.js';
 import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden,twinsOk,secondOff} from './engine.js';
+import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';import {closer,canClose} from './closer.js';import {load,brainShop,brainDraw,brainPeek,knowsShop,knowsDraw} from './brain.js';
 // Lists the levels. The level:style names and the names from earlier versions are in here too, so every
 // Object.hasOwn(LEVELS,bot) check accepts them, but they stay out of Object.keys and Object.entries.
 export const LEVELS={},STYLES=STYLE_BLOCKS;export {DEFAULT};
@@ -137,7 +137,7 @@ function usual(g,i,rand=Math.random,level){
       case'near':{let b=null,bv=-99;for(const k of q.opts){const v=RATING[k]+(rand()-.5)*12;if(v>bv){bv=v;b=k;}}return A(b);} // they are close to even, so a little chance keeps the table varied
       case'ess':return A(pickSpace(g,p,q.opts));
       case'event':{const o=q.opts;if(q.ev==='bets')return A(String(Math.max(0,Math.min(o.length-1,Math.round(g.players.length*.3+rand()-.5)))));if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
-      case'peek':{let best=null,bv=0;const pw=L?L.peekWhite:1.6,pc=L?L.peekColor:1;q.chips.forEach((c,j)=>{const f=wouldFizzle(g,p,c);if(f)return;let v=moveOf(g,p,c)-(c[0]==='w'?val(c)*pw:0)+(c[0]!=='w'?pc:0);if(v>bv){bv=v;best=j;}});return A(best);}
+      case'peek':{let best=null,bv=0;const pw=L?L.peekWhite:1.6,pc=L?L.peekColor:1;q.chips.forEach((c,j)=>{const f=wouldFizzle(g,p,c);if(f)return;let v=moveOf(g,p,c)-(c[0]==='w'?val(c)*pw:0)+(c[0]!=='w'?pc:0);if(v>bv){bv=v;best=j;}});return A(lv.brain&&knowsDraw(g,p)?brainPeek(g,i,best):best);}
       case'putback':return A(true);
       case'aside':return A(q.chips.map(()=>'pot'));
       case'start':{const t=TUBES[p.tube+1];const tv=!t?-1:t.pts||(t.ruby?wGem(g):t.chip?chipV(g,t.chip):0);return A(tv+.25*left(g)*(p.tube>5?1:.3)>wStart(g)?'tube':'pot');}
@@ -162,13 +162,15 @@ function usual(g,i,rand=Math.random,level){
     if(p.hold?.length)return{t:'draw'}; // the held white will fizzle this pot anyway, so go as far as possible
     const r=p.shield>0?0:fizzleChance(g,p);
     const brave=STYLES[lv.style].bravery,f=lv.flask;
-    if(L)return{t:r===0?'draw':lv.closer&&canClose(g,p)?closer(g,p,brave*.05).best:planDraw(g,p,L,brave)};
+    if(L&&lv.brain)load();
+    if(L)return{t:r===0?'draw':lv.closer&&canClose(g,p)?closer(g,p,brave*.05).best:lv.brain&&knowsDraw(g,p)?brainDraw(g,i,planDraw(g,p,L,brave)):planDraw(g,p,L,brave)};
     if(canFlask(g,p)){const w=val(lastPlaced(p)),h=heat(g,p),L=limit(g,p),round=9-left(g);
       if(f==='early'?r>.18&&(w>=2||h>=L)&&(w>=2||r>.3):r>0&&w>=f.white&&round>=(f.big&&w>=3?f.big:f.from))return{t:'flask'};}
     if(lv.stop!=='odds')return{t:r<=lv.stop+brave*.1?'draw':'stop'};
     return{t:r===0||drawGain(g,p,rivalry(g,p,lv.watches))>-now(g,lv.bravery)-brave?'draw':'stop'};
   }
-  if(g.phase==='shop'&&!p.cart)return{t:'buy',cart:shop(g,p,lv,rand)};
+  // A style is a taste in shopping, so only the plain Expert shops with its net.
+  if(g.phase==='shop'&&!p.cart)return{t:'buy',cart:lv.brain&&lv.style==='balanced'&&knowsShop(g)?brainShop(g,i):shop(g,p,lv,rand)};
   if(g.phase==='gems'&&!p.rdone){const s={r:p.rubies,flask:p.flask,tube:p.tube,start:p.start},plan=[];for(let k=0;k<20;k++){const m=gemMoves(g,p,s);if(!m.length)break;
       const plan1=Array.isArray(lv.rubies)?now(g,lv.rubies):'mixed',tube=()=>{const t=TUBES[s.tube+1];return m.includes('tube')&&(t.pts||(t.chip?chipV(g,t.chip):1))+(s.tube>5?.25*left(g):0)>wStart(g);};
       let x=null;if(isFinal(g))x=m.includes('tube')&&(TUBES[s.tube+1].pts||0)>1?'tube':null;

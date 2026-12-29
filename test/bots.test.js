@@ -8,7 +8,7 @@ const keys=(o,l,at)=>{for(const k of Object.keys(o))A.ok(l.includes(k),at+' has 
 const num=(v,a,b,at)=>A.ok(typeof v==='number'&&v>=a&&v<=b,at+' should be a number from '+a+' to '+b);
 const list=(v,ok,at)=>A.ok(Array.isArray(v)&&v.length===9&&v.every(ok),at+' should be a list of 9');
 test('every level block is valid',()=>{for(const[k,b]of Object.entries(LEVEL_BLOCKS)){A.match(k,/^[a-z][a-z0-9]*$/);A.ok(b.name&&b.about&&b.name.length<15,k);
-  if(b.plan){keys(b,['name','about','plan','slips','rubies',...('closer'in b?['closer']:[])],k);if('closer'in b)A.equal(b.closer,true);A.ok(b.plan in PLANS,k+' plan');num(b.slips,0,2,k);list(b.rubies,x=>['start','flask','save'].includes(x),k+' rubies');continue;}
+  if(b.plan){keys(b,['name','about','plan','slips','rubies',...('brain'in b?['brain']:[]),...('closer'in b?['closer']:[])],k);if('brain'in b)A.equal(b.brain,true);if('closer'in b)A.equal(b.closer,true);A.ok(b.plan in PLANS,k+' plan');num(b.slips,0,2,k);list(b.rubies,x=>['start','flask','save'].includes(x),k+' rubies');continue;}
   keys(b,['name','about','buying','slips','stop','flask','rubies','fizzle','watches',...(b.stop==='odds'?['bravery']:[])],k);
   A.ok(b.buying==='guess'||b.buying in VALUES||b.buying>=0&&b.buying<=1,k+' buying');num(b.slips,0,2,k+' slips');if(b.stop==='odds')list(b.bravery,x=>x>=-3&&x<=3,k+' bravery');else num(b.stop,0,1,k+' stop');
   if(b.flask!=='early'){A.ok([1,2,3].includes(b.flask.white),k+' flask');num(b.flask.from,1,10,k+' flask');}
@@ -41,9 +41,9 @@ test('each level clearly beats the one below it',()=>{ // an alarm for big slips
       while(g.phase!=='over'){const i=E.waitingOn(g)[0];E.act(g,i,decide(g,i,r));}if(g.winners.includes(me))w+=1/g.winners.length;}
     A.ok(w/N>.27,levels[up]+' won only '+w/N);}});
 
-test('Expert plays as Hard until the last round, and from the same last rounds it wins more',()=>{let hard=0,ace=0,n=0,same=0; // the same luck for both, so a few games are enough for an alarm
+test('in a game its net has not practiced, Expert plays as Hard until the last round, and from the same last rounds it wins more',()=>{let hard=0,ace=0,n=0,same=0; // the same luck for both, so a few games are enough for an alarm
   const go=(g,seat,bot)=>{g=structuredClone(g);while(g.phase!=='over'){const i=E.waitingOn(g)[0];A.ok(E.act(g,i,decide(g,i,()=>.5,i===seat?bot:'hard')).ok);}return g.winners.includes(seat)?1/g.winners.length:0;};
-  for(let s=0;s<160;s++){const b=1+s%4,g=E.newGame({seed:s*7919+3,books:{g:b,b,r:b,y:b,p:b},events:false,players:[0,1,2,3].map(i=>({name:'p'+i,bot:'hard'}))});
+  for(let s=0;s<160;s++){const b=1+s%4,g=E.newGame({seed:s*7919+3,overflow:false,twists:{finale:true},books:{g:b,b,r:b,y:b,p:b},events:false,players:[0,1,2,3].map(i=>({name:'p'+i,bot:'hard'}))});
     while(!(g.round===9&&g.phase==='draw')){const i=E.waitingOn(g)[0],a=decide(g,i,()=>.5);if(s<8){A.deepEqual(decide(g,i,()=>.5,'ace'),a);same++;}E.act(g,i,a);}
     for(let i=0;i<4;i++){hard+=go(g,i,'hard');ace+=go(g,i,'ace');n++;}}
   A.ok(same>1000);A.ok(ace>hard,`${ace} against ${hard} of ${n}`);});

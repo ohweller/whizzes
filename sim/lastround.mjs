@@ -1,0 +1,10 @@
+// The last round only: which way of playing it wins most? Many games are played to the start of round 9, then each start is played out many times with fresh shuffles.
+import * as E from '../src/engine.js';import {decide,LEVELS} from '../src/bots.js';
+Object.assign(LEVELS,{ace0:{...LEVELS.ace,brain:false},nc:{...LEVELS.ace,closer:false},net:{...LEVELS.ace,closer:false,net:1}});import {netLast} from '../src/brain.js';
+const [,,who='ace,nc,hard',secs='100',set='1',riv='hard',sd='1']=process.argv,W=who.split(','),fm=h=>{h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);return(h^(h>>>16))>>>0;},t0=performance.now();let h=+sd;const rand=()=>{h=(h+0x9e3779b9)>>>0;return fm(h)/4294967296;};
+const D=W.map(()=>[0,0,0]),T=W.map(()=>[]);let n=0;
+while(performance.now()-t0<+secs*1e3){const g=E.newGame({seed:Math.floor(rand()*2**32),books:Object.fromEntries([...'gbryp'].map(k=>[k,+set])),events:false,players:[0,1,2,3].map(i=>({name:'p'+i,bot:riv}))}),me=n++%4;while(!(g.round===9&&g.phase==='draw')){const i=E.waitingOn(g)[0];E.act(g,i,decide(g,i,rand));}
+  const w=W.map(()=>0),R=12;for(let r=0;r<R;r++){const seed=Math.floor(rand()*2**32);W.forEach((b,q)=>{const x=structuredClone(g);x.seed=seed;x.rc=x.rc.map(()=>0);for(const p of x.players){p.bag.sort();for(let i=p.bag.length-1;i>0;i--){const j=E.rnd(x,p.id,i+1);[p.bag[i],p.bag[j]]=[p.bag[j],p.bag[i]];}}
+      while(x.phase!=='over'){const i=E.waitingOn(x)[0],t=performance.now(),a=(netLast(b==='net'),decide(x,i,()=>.5,i===me?b:riv));if(i===me)T[q].push(performance.now()-t);E.act(x,i,a);}w[q]+=x.winners.includes(me)?1/x.winners.length/R:0;});}
+  w.forEach((v,q)=>{const d=v-w[W.length-1];D[q][0]+=v;D[q][1]+=d;D[q][2]+=d*d;});}
+W.forEach((b,q)=>{const m=D[q][1]/n,t=T[q].sort((a,b)=>a-b);console.log(b.padEnd(8),n,'starts x12, win',(100*D[q][0]/n).toFixed(2),'v last',(100*m).toFixed(2),'+-',(196*Math.sqrt((D[q][2]/n-m*m)/n)).toFixed(2),' ms 99%',t[Math.floor(t.length*.99)].toFixed(1),'most',t.at(-1).toFixed(1));});

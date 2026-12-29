@@ -19,7 +19,7 @@ const copy=s=>({...s,n:[...s.n],aside:s.aside.length?[...s.aside]:s.aside});
 // Every chip still in a bag. Nobody can tell which chip a raccoon hid from a rival, so it counts as still being there.
 const bagOf=(p,own)=>[...p.bag,...(!own&&p.stash?[p.stash]:[]),...p.asks.flatMap(q=>q.k==='peek'?q.chips:[])].sort().map(code);
 // How often it would win by stopping now, by drawing on, and by using the flask first (-1 when it cannot). bias: added to drawing on, for bold styles.
-export function closer(g,p,bias=0){
+function table(g,p){
   const roll=dice(g),V={g:book(g,'g'),b:book(g,'b'),r:book(g,'r'),y:book(g,'y')},pv=book(g,'p'),two=g.players.length===2,twice=g.cfg.twists.finale?2:1,sugar=has(g,'sugar'),wind=has(g,'tailwind');
   const move=(s,c)=>{const k=c>>3;let m=c&7;if(m===4&&sugar)m=5;if(s.dbl)m*=2;
     if(k===R){if(V.r===1)m+=s.n[O]>2?2:s.n[O]?1:0;else if(V.r===3&&s.a>=0&&s.a>>3===W)m+=s.a&7;}else if(c===1&&V.r===4&&s.n[R])m++;else if(k===Y&&V.y===4&&s.n[Y]<3)m+=s.n[Y]+1;
@@ -49,9 +49,15 @@ export function closer(g,p,bias=0){
     const f=t%6,top=Math.max(-1,...E.filter(e=>e.safe).map(e=>e.at));let best=-1,lifted=-1;E.forEach(e=>{const win=key(e,0,0),die=e.safe&&e.at===top?key(e,f===3?1:0,f<2?1:f===2?2:0):win;lifted=Math.max(lifted,die);best=Math.max(best,win);});
     tables.push({f,top,best,lifted,l:E[0].k,r:E[E.length-1].k});}
   const seen=new Map();
-  const wins=s=>{const e=end(s),id=((e.pts*64+e.ru)*64+e.pos)*64*2*32+(e.at*2+(e.safe?1:0))*32+e.k;let v=seen.get(id);if(v!==undefined)return v;v=0;
+  const winsAs=e=>{const id=((e.pts*64+e.ru)*64+e.pos)*64*2*32+(e.at*2+(e.safe?1:0))*32+e.k;let v=seen.get(id);if(v!==undefined)return v;v=0;
     for(const t of tables){const black=e.k>t.l&&e.k>t.r?1:0,mine=e.safe&&e.at>=t.top,x=key(e,black+(mine&&t.f===3?1:0),mine?(t.f<2?1:t.f===2?2:0):0),o=mine&&e.at>t.top?t.best:t.lifted;v+=x>o?1:x===o?.5:0;}
-    v/=tables.length;seen.set(id,v);return v;};
+    v/=tables.length;seen.set(id,v);return v;},wins=s=>winsAs(end(s));
+  return{roll,wins,winsAs,take,pull,unflask,chance,twice};}
+// For the look-ahead in brain.js: the chance to win once my pot has ended as in v (see viewOf there).
+export function lastLeaf(g,p){const{winsAs,twice}=table(g,p),gb=book(g,'g'),pb=book(g,'p');return v=>{const T=TRACK[v.pos+1],a=T.pts*twice,c=Math.floor(T.coins/5),m=v.pm;let ru=p.rubies+v.xr+(T.ruby?1:0)+(gb===1?v.gl:0),pts=p.pts+v.xp+(v.boom&&!v.saved?Math.max(a,c):a+c);
+    if(pb===1){pts+=m>2?2:m?1:0;if(m===2)ru++;}else if(pb===2&&m){pts+=[0,1,3,6][m];if(m!==2)ru++;}return winsAs({pts,ru,pos:v.pos,at:v.dpos,safe:!v.boom,k:v.kk});};}
+export function closer(g,p,bias=0){
+  const{roll,wins,take,pull,unflask,chance}=table(g,p);
   // ---- my own bag. Each deal is played to the end once, noting the chance to win and the danger at every step.
   // Then the best of many simple plans is found: "stop once the chance to win is at least x, or the danger is more than y".
   const me=potOf(g,p),mine=bagOf(p,true),XS=[.05,.1,.15,.2,.25,.3,.35,.4,.45,.5,.55,.6,.7,.8,.9,2],YS=[.1,.2,.3,.4,.55,1.1];

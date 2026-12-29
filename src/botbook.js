@@ -14,6 +14,8 @@
 //   plan          the name of a trained plan in plans.js, one for each chip set and one for mixes. It takes the place of buying, stop,
 //                 bravery, flask, fizzle and watches, so a block with a plan leaves those out.
 //   closer        true = in the last round it deals out every bag many times in its head and does what wins most often (closer.js).
+//   brain         true = shops and draws by its chance to win, with a net and a look-ahead (brain.js), in the kinds of game it has
+//                 practiced. In any other game it follows its plan, as Hard does.
 //   watches       what it notices about its rivals, only things everyone can see:
 //                   blacks: buys black only as far as it beats the neighbours. bonusDie: what the furthest safe pot is worth (points).
 //                   lastRound: how many points first place is worth when choosing to draw or stop in the last round.
@@ -28,7 +30,7 @@ export const LEVEL_BLOCKS={
     watches:{blacks:true,bonusDie:1,lastRound:8}},
   hard:{name:'Hard',about:'Has practiced every chip set and has a plan for each one.',plan:'hard',slips:0,
     rubies:['start','start','start','start','start','start','save','flask','save']},
-  ace:{name:'Expert',about:'Plays like Hard, then weighs its chance to win in the last round.',plan:'hard',closer:true,slips:0,
+  ace:{name:'Expert',about:'Weighs every choice by its chance to win.',plan:'hard',brain:true,closer:true,slips:0,
     rubies:['start','start','start','start','start','start','save','flask','save']}
 };
 // The bot used when nobody chose one.
