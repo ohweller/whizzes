@@ -16,7 +16,7 @@ import {fresh} from './fresh.js';
 import {passUI} from './pass.js';
 import {essenceUI,FLASK} from './essenceui.js';
 import {HELPERS} from './essence.js';
-export const VERSION='0.9.24';
+export const VERSION='0.9.25';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna','Bram'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -307,7 +307,7 @@ function buyRows(k){const g=PS.stock(S.g),m=me(),left=m.coins-S.cart.reduce((a,c
 const EXCUSE=['is counting coins','is reading every label','is haggling','went back for one more look','is asking about refunds','lost the shopping list','is sniffing the pumpkins','is stuck in line'],WT={k:'',t:0};
 const waitSecs=()=>Math.max(0,Math.floor((Date.now()-WT.t)/1000)),clock=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`,excuse=()=>EXCUSE[(Math.floor(waitSecs()/7)+S.g.round)%EXCUSE.length];
 // The nudge is for people, never bots. It shows once I am finished, one last person holds up the game, and they have had a fair while.
-const human=p=>!p.bot&&!(S.net&&F.label(p.id)),SLOW=8;
+const human=p=>!p.bot&&!(S.net&&F.label(p.id)),SLOW=3;
 function holdout(){const g=S.g,w=E.waitingOn(g),L=w.map(i=>g.players[i]),p=L.length===1&&!w.includes(mi())&&human(L[0])?L[0]:null,k=p?g.gid+g.round+g.phase+p.id:'';if(WT.k!==k){WT.k=k;WT.t=Date.now();}return p;}
 const overdue=()=>{const p=holdout();return p&&waitSecs()>=SLOW?p:null;};
 const latePop=()=>{const p=holdout();return p?`<div class="wait bpop" ${waitSecs()<SLOW?'hidden':''} role="status">${dot(p)}<b>Waiting for ${esc(p.name)}</b><i class="wclock">${clock(waitSecs())}</i></div>`:'';};
