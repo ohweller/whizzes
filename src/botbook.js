@@ -13,6 +13,7 @@
 //   fizzle        for each round: take 'shop' or 'points' after a fizzle. Or 'even' = compares the two.
 //   plan          the name of a trained plan in plans.js, one for each chip set and one for mixes. It takes the place of buying, stop,
 //                 bravery, flask, fizzle and watches, so a block with a plan leaves those out.
+//   closer        true = in the last round it deals out every bag many times in its head and does what wins most often (closer.js).
 //   watches       what it notices about its rivals, only things everyone can see:
 //                   blacks: buys black only as far as it beats the neighbours. bonusDie: what the furthest safe pot is worth (points).
 //                   lastRound: how many points first place is worth when choosing to draw or stop in the last round.
@@ -26,11 +27,13 @@ export const LEVEL_BLOCKS={
     fizzle:['shop','shop','shop','shop','shop','shop','points','points','points'],
     watches:{blacks:true,bonusDie:1,lastRound:8}},
   hard:{name:'Hard',about:'Has practiced every chip set and has a plan for each one.',plan:'hard',slips:0,
+    rubies:['start','start','start','start','start','start','save','flask','save']},
+  ace:{name:'Expert',about:'Plays like Hard, then weighs its chance to win in the last round.',plan:'hard',closer:true,slips:0,
     rubies:['start','start','start','start','start','start','save','flask','save']}
 };
 // The bot used when nobody chose one.
 export const DEFAULT='medium';
-// Names from earlier versions. Saved games and rooms still use them.
+// Names from earlier versions. Saved games and rooms still use them, so 'expert' stays with the old bot and today's Expert is 'ace'.
 export const OLD_NAMES={careful:'easy',typical:'easy',bold:'easy:risk',expert:'easy'};
 // A STYLE says what a bot likes. It goes after the level, as in 'medium:combo', and works with every level.
 //   likes      how much more (or less) it wants a colour (o g b r y p k t) or a size (1 2 4)

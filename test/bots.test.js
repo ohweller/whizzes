@@ -1,6 +1,6 @@
 import test from 'node:test';import A from 'node:assert/strict';
 import * as E from '../src/engine.js';import {decide,LEVELS,STYLES,levelOf,planOf} from '../src/bots.js';import {soundGame} from '../src/room.js';import {BOOKS,TWISTS} from '../src/data.js';
-import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from '../src/botbook.js';import {VALUES,BLACKS} from '../src/buyvalues.js';import {PLANS} from '../src/plans.js';
+import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from '../src/botbook.js';import {VALUES,BLACKS} from '../src/buyvalues.js';import {PLANS} from '../src/plans.js';import {closer,canClose} from '../src/closer.js';
 const levels=Object.keys(LEVEL_BLOCKS),styled=levels.flatMap(l=>Object.keys(STYLE_BLOCKS).map(s=>l+':'+s)),every=[...levels,...styled,...Object.keys(OLD_NAMES)];
 const fm=h=>{h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);return(h^(h>>>16))>>>0;};
 const dice=s=>()=>{s=(s+0x9e3779b9)>>>0;return fm(s)/4294967296;};
@@ -8,7 +8,7 @@ const keys=(o,l,at)=>{for(const k of Object.keys(o))A.ok(l.includes(k),at+' has 
 const num=(v,a,b,at)=>A.ok(typeof v==='number'&&v>=a&&v<=b,at+' should be a number from '+a+' to '+b);
 const list=(v,ok,at)=>A.ok(Array.isArray(v)&&v.length===9&&v.every(ok),at+' should be a list of 9');
 test('every level block is valid',()=>{for(const[k,b]of Object.entries(LEVEL_BLOCKS)){A.match(k,/^[a-z][a-z0-9]*$/);A.ok(b.name&&b.about&&b.name.length<15,k);
-  if(b.plan){keys(b,['name','about','plan','slips','rubies'],k);A.ok(b.plan in PLANS,k+' plan');num(b.slips,0,2,k);list(b.rubies,x=>['start','flask','save'].includes(x),k+' rubies');continue;}
+  if(b.plan){keys(b,['name','about','plan','slips','rubies',...('closer'in b?['closer']:[])],k);if('closer'in b)A.equal(b.closer,true);A.ok(b.plan in PLANS,k+' plan');num(b.slips,0,2,k);list(b.rubies,x=>['start','flask','save'].includes(x),k+' rubies');continue;}
   keys(b,['name','about','buying','slips','stop','flask','rubies','fizzle','watches',...(b.stop==='odds'?['bravery']:[])],k);
   A.ok(b.buying==='guess'||b.buying in VALUES||b.buying>=0&&b.buying<=1,k+' buying');num(b.slips,0,2,k+' slips');if(b.stop==='odds')list(b.bravery,x=>x>=-3&&x<=3,k+' bravery');else num(b.stop,0,1,k+' stop');
   if(b.flask!=='early'){A.ok([1,2,3].includes(b.flask.white),k+' flask');num(b.flask.from,1,10,k+' flask');}
@@ -36,6 +36,18 @@ test('no level or style looks at the order of a bag, the seed or the cards to co
 test('when pots are hidden, a bot does not use them',()=>{let seen=0;for(let s=0;s<40;s++){const g=E.newGame({seed:s*31+7,events:false,twists:{hidden:true},players:[0,1,2].map(i=>({name:'p'+i,bot:'medium'}))});
   for(let k=0;g.phase!=='over';k++){const w=E.waitingOn(g),i=w[k%w.length],a=decide(g,i,dice(k));if(g.phase==='draw'){const h=structuredClone(g);for(const p of h.players)if(p.id!==i){p.pos=30;p.boom=false;p.st='out';}A.deepEqual(decide(h,i,dice(k)),a);seen++;}E.act(g,i,a);}}A.ok(seen>500);});
 test('each level clearly beats the one below it',()=>{ // an alarm for big slips; the real measuring is done with npm run winrates
-  for(let up=1;up<levels.length;up++){let w=0;const N=320;for(let m=0;m<N;m++){const r=dice(m*31+up*9001),me=m%4,s=1+(m>>2)%4,g=E.newGame({seed:Math.floor(r()*2**32),books:{g:s,b:s,r:s,y:s,p:s},events:false,players:[0,1,2,3].map(i=>({name:'p'+i,bot:levels[i===me?up:up-1]}))});
+  for(let up=1;up<levels.length;up++){if(LEVEL_BLOCKS[levels[up]].closer)continue; // the next test measures this one
+    let w=0;const N=320;for(let m=0;m<N;m++){const r=dice(m*31+up*9001),me=m%4,s=1+(m>>2)%4,g=E.newGame({seed:Math.floor(r()*2**32),books:{g:s,b:s,r:s,y:s,p:s},events:false,players:[0,1,2,3].map(i=>({name:'p'+i,bot:levels[i===me?up:up-1]}))});
       while(g.phase!=='over'){const i=E.waitingOn(g)[0];E.act(g,i,decide(g,i,r));}if(g.winners.includes(me))w+=1/g.winners.length;}
     A.ok(w/N>.27,levels[up]+' won only '+w/N);}});
+
+test('Expert plays as Hard until the last round, and from the same last rounds it wins more',()=>{let hard=0,ace=0,n=0,same=0; // the same luck for both, so a few games are enough for an alarm
+  const go=(g,seat,bot)=>{g=structuredClone(g);while(g.phase!=='over'){const i=E.waitingOn(g)[0];A.ok(E.act(g,i,decide(g,i,()=>.5,i===seat?bot:'hard')).ok);}return g.winners.includes(seat)?1/g.winners.length:0;};
+  for(let s=0;s<160;s++){const b=1+s%4,g=E.newGame({seed:s*7919+3,books:{g:b,b,r:b,y:b,p:b},events:false,players:[0,1,2,3].map(i=>({name:'p'+i,bot:'hard'}))});
+    while(!(g.round===9&&g.phase==='draw')){const i=E.waitingOn(g)[0],a=decide(g,i,()=>.5);if(s<8){A.deepEqual(decide(g,i,()=>.5,'ace'),a);same++;}E.act(g,i,a);}
+    for(let i=0;i<4;i++){hard+=go(g,i,'hard');ace+=go(g,i,'ace');n++;}}
+  A.ok(same>1000);A.ok(ace>hard,`${ace} against ${hard} of ${n}`);});
+test('the last round: stops when that wins for sure, draws when stopping loses for sure',()=>{const mk=(me,rival)=>{const g=E.newGame({seed:5,rounds:1,events:false,players:[{name:'a',bot:'ace'},{name:'b',bot:'ace'}]});
+    for(const[p,o]of[[g.players[0],me],[g.players[1],rival]])Object.assign(p,o);const p=g.players[0];p.pot=[{c:'w3',at:3,from:0},{c:'w3',at:6,from:3}];p.bag=['w1','w1','w1','w1','w2','w2','o1','g1'];p.pos=20;p.flask=false;return g;};
+  const ahead=mk({pts:90},{pts:0,st:'out',pos:5}),behind=mk({pts:0},{pts:1,st:'out',pos:20});for(const g of[ahead,behind])A.ok(canClose(g,g.players[0]));
+  const a=closer(ahead,ahead.players[0]),b=closer(behind,behind.players[0]);A.equal(a.stop,1);A.equal(a.best,'stop');A.equal(b.stop,0);A.ok(b.draw>0);A.equal(b.best,'draw');A.deepEqual(decide(ahead,0),{t:'stop'});A.deepEqual(decide(behind,0),{t:'draw'});});

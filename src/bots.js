@@ -1,7 +1,7 @@
 // The engine that plays the computer players in botbook.js. They use only what a person at the table could know:
 // what everyone has bought, but never the order of a bag.
 import {TRACK,BOOKS,UNLOCK,TUBES} from './data.js';
-import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';
+import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';import {closer,canClose} from './closer.js';
 import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden} from './engine.js';
 // Lists the levels. The level:style names and the names from earlier versions are in here too, so every
 // Object.hasOwn(LEVELS,bot) check accepts them, but they stay out of Object.keys and Object.entries.
@@ -147,7 +147,7 @@ export function decide(g,i,rand=Math.random,level){
     if(p.hold?.length)return{t:'draw'}; // the held white will fizzle this pot anyway, so go as far as possible
     const r=p.shield>0?0:fizzleChance(g,p);
     const brave=STYLES[lv.style].bravery,f=lv.flask;
-    if(L)return{t:r===0?'draw':planDraw(g,p,L,brave)};
+    if(L)return{t:r===0?'draw':lv.closer&&canClose(g,p)?closer(g,p,brave*.05).best:planDraw(g,p,L,brave)};
     if(canFlask(g,p)){const w=val(lastPlaced(p)),h=heat(g,p),L=limit(g,p),round=9-left(g);
       if(f==='early'?r>.18&&(w>=2||h>=L)&&(w>=2||r>.3):r>0&&w>=f.white&&round>=(f.big&&w>=3?f.big:f.from))return{t:'flask'};}
     if(lv.stop!=='odds')return{t:r<=lv.stop+brave*.1?'draw':'stop'};
