@@ -1,6 +1,6 @@
 // Pure rules engine. State is plain JSON; act() mutates and returns {ok} or {ok:false,err}.
 import {TRACK,LAST,MAX_POS,TAILS,TUBES,DIE,supplyFor,START_BAG,BUYABLE,UNLOCK,BOOKS,EVENTS} from './data.js';
-import {PRIZES,TOP_SPACE,NUM,POWER_KEYS,HELPERS,HELPER_KEYS,POWERS,costOf} from './essence.js';
+import {TRACKS,TOP_SPACE,NUM,POWER_KEYS,HELPERS,HELPER_KEYS,TYPES,TOKEN,POWERS,costOf,typeKeys} from './essence.js';
 export const colour=c=>c[0], val=c=>+c[1];
 // Counter-based random: each stream (one per player's bag, one for the table) is independent of timing,
 // so message order can never change a draw, and a refresh can never re-roll one.
@@ -16,21 +16,24 @@ const isK=k=>x=>acts(x)[0]===k;
 export const rule=(g,c)=>BOOKS[c][book(g,c)];
 export const has=(g,e)=>g.event===e;
 export const isFinal=g=>g.round===g.cfg.rounds;
-export const lockstep=g=>isFinal(g)||has(g,'stampede')||!!g.cfg.twists.together;
+export const lockstep=g=>isFinal(g)||has(g,'stampede')||has(g,'lastin')||!!g.cfg.twists.together;
 export const potsHidden=g=>g.phase==='draw'&&(has(g,'fog')||!!g.cfg.twists.hidden);
 export function newGame(o){
-  const g={v:1,gid:o.gid||Math.random().toString(36).slice(2,10),seed:(o.seed??Math.floor(Math.random()*2**32))>>>0,cfg:{rounds:o.rounds??9,books:{g:1,b:1,r:1,y:1,p:1,...o.books},tubes:!!o.tubes,big:!!o.big,overflow:!!o.overflow,coach:!!o.coach,events:o.events!==false,twists:{...o.twists},...(o.essence&&{essence:true})},
+  const g={v:1,gid:o.gid||Math.random().toString(36).slice(2,10),seed:(o.seed??Math.floor(Math.random()*2**32))>>>0,cfg:{rounds:o.rounds??9,books:{g:1,b:1,r:1,y:1,p:1,...o.books},tubes:!!o.tubes,big:!!o.big,overflow:!!o.overflow,coach:!!o.coach,events:o.events!==false,twists:{...o.twists},...(o.essence&&{essence:true}),...(o.helpers&&{helpers:true})},
     round:0,phase:'',step:0,event:null,deck:[],supply:supplyFor(o.players.length,o),players:[],rc:[],first:0,n:0,askN:0,hist:[]};
   g.rc=Array(o.players.length+1).fill(0);const T=o.players.length;
   g.players=o.players.map((p,i)=>({id:i,name:p.name,bot:p.bot||null,bag:[...START_BAG],pot:[],aside:[],hold:[],bowl:[],next:[],pts:0,rubies:g.cfg.twists.rich?3:1,flask:true,start:0,tube:0,head:0,rats:0,pos:0,st:'idle',asks:[],rep:[],n:0,tally:{fizz:0,safe7:0,best:0,flask:0,die:0,draws:0,white:0,shakes:0,rubies:0}}));
   for(const p of g.players)for(const c of p.bag)g.supply[c]--;
-  const d=Object.keys(EVENTS);for(let i=d.length-1;i>0;i--){const j=rnd(g,T,i+1);[d[i],d[j]]=[d[j],d[i]];}g.deck=d;if(g.cfg.essence)openEssence(g);
+  const d=Object.keys(EVENTS);for(let i=d.length-1;i>0;i--){const j=rnd(g,T,i+1);[d[i],d[j]]=[d[j],d[i]];}g.deck=d;if(more(g))openMore(g,o.pick);
   startRound(g);return g;
 }
 const table=g=>g.players.length;
-/* ---- Essence and neighbors: nothing here runs, and no field is added, unless cfg.essence is on ---- */
+/* ---- Essence with its neighbors, and the helpers. Each has its own switch. Nothing here runs, and no field is added, with both off ---- */
+const more=g=>!!(g.cfg.essence||g.cfg.helpers);
 function shuffled(g,a){const d=[...a],T=table(g);for(let i=d.length-1;i>0;i--){const j=rnd(g,T,i+1);[d[i],d[j]]=[d[j],d[i]];}return d;}
-function openEssence(g){g.helpers=shuffled(g,HELPER_KEYS).slice(0,3);g.near=shuffled(g,POWER_KEYS).slice(0,3);for(const p of g.players)Object.assign(p,{power:null,ess:0,used:[],away:[],tail:0,tailNext:0});}
+// Helpers: one of each type, picked before the game or left to chance.
+function openMore(g,pick={}){if(g.cfg.helpers)g.helpers=Object.keys(TYPES).map(t=>{const L=typeKeys(t),d=shuffled(g,L)[0];return L.includes(pick?.[t])?pick[t]:d;});
+  if(g.cfg.essence)g.near=shuffled(g,POWER_KEYS).slice(0,3);for(const p of g.players)Object.assign(p,{power:null,ess:0,used:[],away:[],tail:0,tailNext:0});}
 export const hasPower=(p,k)=>p.power===k;
 const inPot=p=>[...p.pot.map(x=>x.c),...(p.bowl||[])];
 export const colorsIn=p=>[...new Set(inPot(p).map(c=>c[0]))].filter(k=>k!=='w');
@@ -39,8 +42,11 @@ export const besides=(g,p)=>{const n=table(g);return[...new Set([(p.id+1)%n,(p.i
 export const locoSpaces=(g,p)=>g.cfg.books.t===6?inPot(p).filter(c=>c[0]==='t').length:0;
 // How far the essence gets: colors, whites at exactly 7, neighbors who fizzled, and the guide.
 export function essenceOf(g,p){const e={colors:colorsIn(p),seven:whiteSum(p)===7?1:0,fizz:besides(g,p).filter(q=>q.boom).length,more:p.more||0,loco:locoSpaces(g,p)};e.n=Math.min(TOP_SPACE,e.colors.length+e.loco+e.seven+e.fizz+e.more);return e;}
-// The lower spaces worth offering: a rat tail in place of nothing, or of a single point.
-export const lowerSpace=n=>[2,4,6].includes(n)?n-1:[7,8].includes(n)?5:null;
+// What a space pays this player: every neighbor has a row of prizes of their own.
+export const prizeAt=(p,n)=>TRACKS[p.power]?.[n]||null;
+// Lower spaces worth offering: something else than the space you are on, and not clearly less. The nearest two at most.
+const about=z=>z?(z.pts||0)+(z.tail||0)*.7+(z.ruby||0)*.85+(z.chip?.7:0):0,covers=(a,b)=>['pts','tail','ruby','chip'].every(k=>k==='chip'?!b.chip||a?.chip===b.chip:(a?.[k]||0)>=(b[k]||0));
+export function lowerSpaces(p,n){const top=prizeAt(p,n),L=[];for(let i=n-1;i>0&&L.length<2;i--){const z=prizeAt(p,i);if(!z||about(z)<about(top)-.35||[top,...L.map(j=>prizeAt(p,j))].some(a=>covers(a,z)))continue;L.push(i);}return L;}
 // What a neighbor who pays at once gives for this space.
 export function payout(p,at){
   if(hasPower(p,'tidy6')&&!p.boom&&whiteSum(p)<=NUM.tidyWhites)return Math.ceil(at/NUM.tidyPer);
@@ -48,17 +54,19 @@ export function payout(p,at){
   return 0;}
 // Comes before the bonus die. First everyone's count, with a question for those who may want a lower space; then the prizes.
 function essenceStep(g){
-  if(g.ess===0){for(const p of g.players){p.count=essenceOf(g,p);p.ess=p.count.n;const low=isFinal(g)?null:lowerSpace(p.ess);if(low!==null)ask(g,p,{k:'ess',opts:[p.ess,low]});}g.ess=1;return;}
-  for(const p of g.players){const z=isFinal(g)?{pts:p.ess}:PRIZES[p.ess]||{},pay=isFinal(g)?0:payout(p,p.ess),e={k:'ess',...p.count,at:p.ess,pts:(z.pts||0)+pay};if(pay)e.pay=pay;if(z.tail){e.tail=z.tail;p.tailNext+=z.tail;}p.pts+=e.pts;p.rep.push(e);p.count=null;}
+  if(g.ess===0){for(const p of g.players){p.count=essenceOf(g,p);p.ess=p.count.n;const low=isFinal(g)?[]:lowerSpaces(p,p.ess);if(low.length)ask(g,p,{k:'ess',opts:[p.ess,...low]});}g.ess=1;return;}
+  for(const p of g.players){const z=isFinal(g)?{pts:p.ess}:prizeAt(p,p.ess)||{},pay=isFinal(g)?0:payout(p,p.ess),e={k:'ess',...p.count,at:p.ess,pts:(z.pts||0)+pay};if(pay)e.pay=pay;if(z.tail){e.tail=z.tail;p.tailNext+=z.tail;}if(z.ruby){e.ruby=z.ruby;p.rubies+=z.ruby;}if(z.chip&&give(g,p,z.chip))e.chip=z.chip;p.pts+=e.pts;p.rep.push(e);p.count=null;}
   g.ess=2;}
 // A saved game, or one from another phone, is checked with this before it is used.
-export function soundEssence(g){const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,some=(L,K,n)=>Array.isArray(L)&&L.length<=n&&L.every(k=>K.includes(k));return some(g.helpers,HELPER_KEYS,3)&&some(g.near,POWER_KEYS,3)&&int(g.ess,0,2)
-  &&g.players.every(p=>(p.power===null&&p.asks.some(q=>q.k==='near')||POWER_KEYS.includes(p.power))&&some(p.used,HELPER_KEYS,3)&&int(p.ess,0,TOP_SPACE)&&Array.isArray(p.away)&&p.away.length<30&&p.away.every(c=>c==='w1')&&[p.tail,p.tailNext,p.head,p.tow,p.hot,p.more,p.edge,p.dare,p.up,p.lock].every(v=>int(v,0,200))&&int(p.seen,0,Math.min(NUM.library,p.bag.length))
-    &&p.asks.every(q=>(q.k!=='near'||some(q.opts,POWER_KEYS,3))&&(q.k!=='ess'||Array.isArray(q.opts)&&q.opts.length===2&&q.opts.every(v=>int(v,0,TOP_SPACE)))));}
+export function soundEssence(g){const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,some=(L,K,n)=>Array.isArray(L)&&L.length<=n&&L.every(k=>K.includes(k));const E=!!g.cfg.essence;return(!g.cfg.helpers&&g.helpers===undefined||some(g.helpers,HELPER_KEYS,3)&&(!g.cfg.helpers||g.helpers.length===3))&&(!E||some(g.near,POWER_KEYS,3)&&int(g.ess,0,2))
+  &&g.players.every(p=>(E?p.power===null&&p.asks.some(q=>q.k==='near')||POWER_KEYS.includes(p.power):p.power===null)&&some(p.used,HELPER_KEYS,3)&&int(p.ess,0,TOP_SPACE)&&Array.isArray(p.away)&&p.away.length<30&&p.away.every(c=>c==='w1')&&[p.tail,p.tailNext,p.head,p.tow,p.hot,p.more,p.edge,p.dare,p.up,p.lock,p.half||0].every(v=>int(v,0,200))&&int(p.seen,0,Math.min(NUM.library,p.bag.length))
+    &&p.asks.every(q=>(q.k!=='near'||some(q.opts,POWER_KEYS,3))&&(q.k!=='ess'||Array.isArray(q.opts)&&[2,3].includes(q.opts.length)&&q.opts.every(v=>int(v,0,TOP_SPACE)))));}
 // Twins: may this player buy two of one color, and how much less is the second?
 export const twinsOk=(g,p)=>hasPower(p,'twins')&&g.phase==='shop'&&p.ess>=NUM.twinsFrom;
 const twinsOff=p=>p.ess>=NUM.twinsMore?NUM.twinsOff:0;
-export const cartCost=(g,p,cart,shop=true)=>sum(cart.map(c=>price(g,c)))-(shop&&twinsOk(g,p)&&new Set(cart.map(c=>c[0])).size<cart.length?twinsOff(p):0);
+// The auctioneer takes half off the dearest chip.
+const halfOff=(g,p,cart)=>p.half&&cart.length?Math.floor(Math.max(...cart.map(c=>price(g,c)))/2):0;
+export const cartCost=(g,p,cart,shop=true)=>sum(cart.map(c=>price(g,c)))-(shop?halfOff(g,p,cart):0)-(shop&&twinsOk(g,p)&&new Set(cart.map(c=>c[0])).size<cart.length?twinsOff(p):0);
 export const secondOff=(g,p)=>twinsOk(g,p)?twinsOff(p):0;
 // Will this basket leave enough coins for the thrifty neighbor?
 export const thriftPays=(g,p,cart=p.cart)=>hasPower(p,'thrift')&&p.ess>=NUM.thriftFrom&&p.mode!=='points'&&!isFinal(g)&&!!cart&&p.coins-cartCost(g,p,cart)>=NUM.thriftCoins;
@@ -77,10 +85,10 @@ export const tradeable=(g,p)=>[...new Set([...p.bag,...p.pot.filter(x=>!x.nx).ma
 // Is this helper in the game, unused, and any use at this very moment?
 export function helpNow(g,p,k){if(!g.helpers?.includes(k)||p.used.includes(k)||p.asks.length)return false;const w=HELPERS[k].when;
   if(w==='first'||w==='draw'){if(!drawing(g,p)||w==='first'&&p.begun)return false;return k==='lift'?p.pos<MAX_POS:k==='fire'||k==='guide'?true:p.bag.length>0&&!p.seen;}
-  if(w==='shop')return g.phase==='shop'&&!p.cart&&tradeable(g,p).length>0;
+  if(w==='shop')return g.phase==='shop'&&!p.cart&&(k==='trade'?tradeable(g,p).length>0:k==='junk'?p.bag.includes('w1')||p.pot.some(x=>x.c==='w1'&&!x.nx):true);
   return ending(g,p)&&(k==='tow'?p.boom&&!isFinal(g):k==='photo'?!!lastPlaced(p):true);}
 // Anything left to do on the page where rubies are spent? Helpers can be used at the stall, so they only ask for that page when there was no stall.
-export const canSpend=(g,p)=>gemMoves(g,p).length>0||!!g.cfg.essence&&(isFinal(g)||p.mode==='points')&&g.helpers.some(k=>helpNow(g,p,k));
+export const canSpend=(g,p)=>gemMoves(g,p).length>0||!!g.helpers&&(isFinal(g)||p.mode==='points')&&g.helpers.some(k=>helpNow(g,p,k));
 function takeAway(g,p,c){let i=p.bag.indexOf(c);if(i>=0){p.bag.splice(i,1);p.seen=0;}else{i=p.pot.findIndex(x=>x.c===c&&!x.nx);p.pot.splice(i,1);}g.supply[c]++;}
 function hire(g,p,a){const k=a.k;if(typeof k!=='string'||!Object.hasOwn(HELPERS,k)||!helpNow(g,p,k))return no('Not now');
   if(k==='mail'&&!p.bag.includes(a.c)||k==='trade'&&!tradeable(g,p).includes(a.c))return no('Pick a chip');
@@ -91,8 +99,10 @@ function hire(g,p,a){const k=a.k;if(typeof k!=='string'||!Object.hasOwn(HELPERS,
   if(k==='library'){p.lock=0;p.seen=Math.min(NUM.library,p.bag.length);note();}
   if(k==='mail'){p.bag.splice(p.bag.indexOf(a.c),1);p.begun=true;p.lastDrawn=a.c;p.drawN=(p.drawN||0)+1;note({chip:a.c});handle(g,p,a.c,0);}
   if(k==='tow'){p.tow=NUM.tow;note();}
-  if(k==='band'){note();rollDie(g,p,'h');}
-  if(k==='photo'){const v=val(lastPlaced(p));p.pts+=v;note({pts:v});}
+  if(k==='band'){note();for(let i=0;i<NUM.band;i++)rollDie(g,p,'h');}
+  if(k==='auction'){p.half=1;note();}
+  if(k==='junk'){takeAway(g,p,'w1');note({chip:'w1'});}
+  if(k==='photo'){const v=val(lastPlaced(p))+NUM.photo;p.pts+=v;note({pts:v});}
   if(k==='trade'){p.coins+=price(g,a.c);takeAway(g,p,a.c);note({chip:a.c});}
   g.n++;flow(g);return{ok:true};}
 function give(g,p,c){if(!g.supply[c])return false;g.supply[c]--;
@@ -106,17 +116,20 @@ export const unlocked=(g,c)=>g.round>=(UNLOCK[c]||1);
 function ask(g,p,a){a.id=++g.askN;p.asks.push(a);}
 export function tailsBetween(a,b){let n=0;for(let t=a;t<b;t++)if(TAILS.has(t%50))n++;return n;}
 function startRound(g){
-  g.round++;g.phase='event';g.step=0;g.event=null;
+  g.round++;g.phase='event';g.step=0;g.event=null;delete g.foot;
   if(g.round>1)g.first=(g.first+1)%table(g);
-  for(const p of g.players){Object.assign(p,{pot:[],hold:[],bowl:[],st:'draw',boom:false,saved:false,shield:0,dbl:false,fresh:false,ready:null,rep:[],asks:[],head:0,rats:0,coins:0,mode:null,cart:null,rdone:false,placed:0,got:0,short:null,stash:null,bet:null});if(g.cfg.essence)Object.assign(p,{head:p.tow||0,tow:0,tail:p.tailNext,tailNext:0,begun:false,seen:0,hot:0,more:0,edge:0,dare:0,up:0,lock:0});}
+  for(const p of g.players){Object.assign(p,{pot:[],hold:[],bowl:[],st:'draw',boom:false,saved:false,shield:0,dbl:false,fresh:false,ready:null,rep:[],asks:[],head:0,rats:0,coins:0,mode:null,cart:null,rdone:false,placed:0,got:0,short:null,stash:null,bet:null,sip:0,outAt:null});if(more(g))Object.assign(p,{head:p.tow||0,tow:0,tail:p.tailNext,tailNext:0,begun:false,seen:0,hot:0,more:0,edge:0,dare:0,up:0,lock:0,half:0});}
   if(g.round===1&&g.cfg.essence)for(const p of g.players)ask(g,p,{k:'near',opts:g.near});
   if(g.cfg.essence)g.ess=0;
   if(g.round===6)for(const p of g.players)give(g,p,'w1');
   if(g.cfg.events){g.event=g.deck.pop();if(!g.deck.length)g.deck=Object.keys(EVENTS);eventNow(g);}
   flow(g);
 }
+const FOOT=[0,7,9,11,13,15,18,21,24,27];
 function eventNow(g){
   const e=g.event,P=g.players,min=Math.min(...P.map(p=>p.pts));
+  // Bigfoot stands about as far along as pots get in this round.
+  if(e==='bigfoot'){const a=P.map(p=>p.start).sort((x,y)=>x-y);g.foot=Math.min(MAX_POS,a[a.length>>1]+FOOT[Math.min(9,g.round)]+rnd(g,table(g),4));}
   for(const p of P){
     if(e==='underdog'&&p.pts===min){p.rubies++;gain(g,p,'o1');}
     if(e==='raccoon'&&p.bag.length>1)p.stash=p.bag.splice(rnd(g,table(g),p.bag.length),1)[0];
@@ -130,7 +143,7 @@ function eventNow(g){
 }
 export const base=p=>Math.min(MAX_POS,p.start+p.rats+p.head);
 export const score=p=>Math.min(LAST,p.pos+1);
-export const limit=(g,p)=>7+(has(g,'calm')?1:0)+(p.hot||0)+(book(g,'y')===3?((n=>n>=3?2:n>=1?1:0)(p.pot.filter(isK('y')).length)):0);
+export const limit=(g,p)=>7+(has(g,'calm')?1:0)+(p.hot||0)+(p.sip||0)+(book(g,'y')===3?((n=>n>=3?2:n>=1?1:0)(p.pot.filter(isK('y')).length)):0);
 // Every white drawn, in order. Whites in the bowl still count.
 const whites=p=>[...p.pot.map(x=>x.c),...(p.bowl||[])].filter(c=>c[0]==='w').map(val);
 export const whiteSum=p=>sum(whites(p));
@@ -202,9 +215,9 @@ function handle(g,p,c,sh){if(c[0]==='r'&&book(g,'r')===2){p.aside.push(c);p.fres
 function useShield(p){const sh=p.shield;if(p.shield)p.shield--;return sh;}
 function drawOne(g,p){
   if(!p.bag.length){p.st='out';return finishDraw(g,p);}
-  if(g.cfg.essence)p.begun=true;const sh=useShield(p),c=takeNext(g,p);p.lastDrawn=c;p.drawN=(p.drawN||0)+1;handle(g,p,c,sh);
+  if(g.helpers)p.begun=true;const sh=useShield(p),c=takeNext(g,p);p.lastDrawn=c;p.drawN=(p.drawN||0)+1;handle(g,p,c,sh);
 }
-function finishDraw(g,p){if(p.aside.length)ask(g,p,{k:'aside',chips:[...p.aside]});}
+function finishDraw(g,p){p.outAt=g.beat||0;if(p.aside.length)ask(g,p,{k:'aside',chips:[...p.aside]});}
 const useHeld=(g,p,i)=>place(g,p,p.hold.splice(i,1)[0],useShield(p));
 // Chips that place themselves: start chips picked last round (green 5), and held chips (red 6) once the player has stopped.
 function settle(g,p){
@@ -298,6 +311,10 @@ function scoreStep(g){
     if(TRACK[score(p)].ruby){p.rubies++;p.rep.push({k:'space',ruby:1});}
     const e=(o)=>{p.pts+=o.pts||0;p.rubies+=o.ruby||0;p.rep.push({k:'event',...o});};
     if(has(g,'bets')&&p.bet!==null){const hit=p.bet===g.players.filter(q=>q.boom).length;if(hit)p.pts+=2;p.rep.push({k:'event',pts:hit?2:0,bet:p.bet});}
+    if(has(g,'smore')&&p.bet!==null){if(!p.bet)e({ruby:1,did:'share'});else e({pts:P.filter(q=>q.bet===1).length===1?3:0,did:'grab'});}
+    if(has(g,'fireworks')&&p.boom)rollDie(g,p,'e');
+    if(has(g,'bigfoot')&&!p.boom){const far=q=>Math.abs(score(q)-g.foot),d=far(p);if(d===Math.min(...P.filter(q=>!q.boom).map(far)))e({pts:2,...(d===0&&{ruby:1})});}
+    if(has(g,'lastin')&&!p.boom){const t=Math.max(...P.filter(q=>!q.boom).map(q=>q.outAt));if(p.outAt===t)e({pts:P.filter(q=>!q.boom&&q.outAt===t).length===1?2:1});}
     if(has(g,'tidy')&&!p.boom&&whiteSum(p)<=4)e({ruby:1});
     if(has(g,'rainbow')&&new Set(p.pot.map(x=>x.c[0])).size>=4)e({pts:3});
     if(has(g,'longpour')&&p.pot.length>=8)e({pts:1,ruby:1});
@@ -312,7 +329,7 @@ function scoreStep(g){
     for(const p of order){const T=TRACK[score(p)];let v=potPts(p)*(isFinal(g)&&g.cfg.twists.finale?2:1);
       if(p.mode==='shop')v=0;
       p.pts+=v;p.gotPts=v;p.rep.push({k:'score',pts:v,...(p.boom&&{took:p.mode}),...(p.bowl?.length&&{bowl:bowlPts(p)})});p.coins=p.mode==='points'?0:T.coins;}
-    if(isFinal(g)){for(const p of order){const v=Math.floor(p.coins/5);if(v){p.pts+=v;p.rep.push({k:'coins',pts:v});}p.cart=[];p.rdone=!(g.cfg.tubes&&gemMoves(g,p).length);}g.phase='gems';if(g.cfg.essence)for(const p of P){p.rdone=false;p.rdone=!canSpend(g,p);}return false;}
+    if(isFinal(g)){for(const p of order){const v=Math.floor(p.coins/5);if(v){p.pts+=v;p.rep.push({k:'coins',pts:v});}p.cart=[];p.rdone=!(g.cfg.tubes&&gemMoves(g,p).length);}g.phase='gems';if(g.helpers)for(const p of P){p.rdone=false;p.rdone=!canSpend(g,p);}return false;}
     for(const p of order)p.cart=p.mode==='points'?[]:null;
     g.phase='shop';
   }
@@ -348,7 +365,7 @@ function endRound(g){
   for(const p of g.players){p.next=isFinal(g)?[]:p.pot.filter(x=>x.nx).sort((a,b)=>a.nx-b.nx).map(x=>x.c);for(const x of p.pot)if(isFinal(g)||!x.nx)p.bag.push(x.c);p.lastBowl=p.bowl||[];p.bag.push(...p.lastBowl);p.bowl=[];if(p.stash){p.bag.push(p.stash);p.stash=null;}if(p.away?.length)p.bag.push(...p.away.splice(0));p.bag.sort();p.lastPot=p.pot;p.lastRep=p.rep;p.lastBoom=p.boom;p.lastScore=score(p);
     if(p.tally){const t=p.tally;if(p.boom)t.fizz++;else if(whiteSum(p)===7)t.safe7++;t.best=Math.max(t.best,score(p));(t.log??=[]).push([score(p),p.boom?1:0]);t.die+=p.rep.filter(x=>x.k==='die').length;t.draws+=p.pot.length;t.white+=p.pot.filter(x=>x.c[0]==='w').length;t.rubies+=p.rep.reduce((n,x)=>n+(x.ruby||0),0);}p.pot=[];}
   if(isFinal(g)){
-    for(const p of g.players){const v=Math.floor(p.rubies/2);p.pts+=v;p.rubies-=2*v;p.gemPts=v;}
+    for(const p of g.players){const v=Math.floor(p.rubies/2);p.pts+=v;p.rubies-=2*v;p.gemPts=v;if(g.cfg.helpers){p.tokPts=TOKEN*g.helpers.filter(k=>!p.used.includes(k)).length;p.pts+=p.tokPts;}}
     g.hist[g.hist.length-1]=g.players.map(p=>p.pts);g.phase='over';
     const key=p=>p.pts*100+score(p),best=Math.max(...g.players.map(key));g.winners=g.players.filter(p=>key(p)===best).map(p=>p.id);return;
   }
@@ -365,7 +382,7 @@ function act1(g,i,a){
   if(a.t==='answer'){const r=answer(g,p,a);if(!r.ok)return r;g.n++;flow(g);return r;}
   if(a.t==='roll')return rollShown(g,p);
   if(p.asks.length)return no('Answer first');
-  if(g.cfg.essence&&a.t==='help')return hire(g,p,a);
+  if(g.helpers&&a.t==='help')return hire(g,p,a);
   if(g.cfg.essence&&a.t==='near')return askNeighbor(g,p);
   if(g.phase==='draw'){
     if(p.st!=='draw')return no('You have finished');
@@ -397,7 +414,8 @@ function answer(g,p,a){
   const q=p.asks[0];if(!q||q.id!==a.id)return no('Question has gone');const v=a.v,done=()=>{p.asks.shift();return{ok:true};};
   switch(q.k){
     case'event':if(!q.opts.includes(v))return no('Pick one');
-      if(q.ev==='bets'){p.bet=+v;return done();}
+      if(q.ev==='bets'){p.bet=+v;return done();}if(q.ev==='smore'){p.bet=v==='grab'?1:0;return done();}
+      if(v==='sip')p.sip=rnd(g,table(g),2)?2:-1;
       if(v==='oranges'){gain(g,p,'o1');gain(g,p,'o1');}if(v==='ruby')p.rubies++;if(v==='spaces')p.head+=3;
       if(v==='clean'){p.rubies-=2;p.bag.splice(p.bag.indexOf('w1'),1);g.supply.w1++;}
       if(v==='b1'||v==='r1'){if(!give(g,p,v)){q.opts=q.opts.filter(o=>o!==v);return no('Sold out');}p.bag.splice(p.bag.indexOf('o1'),1);g.supply.o1++;}

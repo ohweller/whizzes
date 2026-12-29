@@ -1,14 +1,14 @@
 // How the computer players use the Essence expansion. Like bots.js, only with what a person at the table could know.
-import {PRIZES,TOP_SPACE,NUM,HELPERS,POWERS,costOf} from './essence.js';
+import {TRACKS,TOKEN,TOP_SPACE,NUM,HELPERS,POWERS,costOf} from './essence.js';
 import {TRACK} from './data.js';
 import {val,isFinal,fizzleChance,wouldFizzle,heat,helpNow,nearNow,spilling,whiteSum,lastPlaced,tradeable,price,thriftPays,thriftPts,moveOf,besides,colorsIn,locoSpaces} from './engine.js';
 const left=g=>g.cfg.rounds-g.round,ruby=g=>isFinal(g)?.5:.55+.07*left(g),startStep=g=>.3*left(g)+.1,pumpkin=g=>.35+.11*left(g),spaceWorth=g=>.3+(isFinal(g)?.1:.5*Math.min(.62,.22+.05*left(g)));
 // Which neighbor to take: the share of games in 100 that each one wins, from tools/essence.mjs.
-export const RATING={tidy6:24,edge:23,twins:26,peek:27,thrift:25,collect:27,climber:26,scrap:24};
+export const RATING={tidy6:23,edge:25,twins:27,peek:26,thrift:25,collect:25,climber:24,scrap:25};
 const FUEL={peek:.75,edge:.6,climber:0,scrap:1.1}; // what one use of a power is worth, in points
 const useWorth=(g,k)=>k==='climber'?NUM.climberSpaces*spaceWorth(g):k==='scrap'?.8:FUEL[k]||0;
 // What reaching space n is worth: its prize, what the neighbor pays at once, and the essence left to spend next round. pot: the pot as it would be.
-export function spaceValue(g,pot,n,boom){const k=pot.power;if(isFinal(g))return n;const z=PRIZES[n]||{};let v=(z.pts||0)+(z.tail||0)*spaceWorth(g);
+export function spaceValue(g,pot,n,boom){const k=pot.power;if(isFinal(g))return n;const z=TRACKS[k]?.[n]||{};let v=(z.pts||0)+(z.tail||0)*spaceWorth(g)+(z.ruby||0)*ruby(g)+(z.chip?pumpkin(g)*.6:0);
   if(costOf(k))v+=Math.min(k==='edge'||k==='peek'?3:9,Math.floor(n/costOf(k)))*useWorth(g,k);
   if(k==='tidy6'&&!boom&&whiteSum(pot)<=NUM.tidyWhites)v+=Math.ceil(n/NUM.tidyPer);
   if(k==='collect'&&n>=NUM.collectFrom){const c={};for(const x of pot.pot)if(x.c[0]!=='w')c[x.c[0]]=(c[x.c[0]]||0)+1;v+=NUM.collectPts*Object.values(c).filter(x=>x>=NUM.collectOwn).length;}
@@ -30,7 +30,7 @@ export function extraMove(g,p,{stops,value,basket}){
   const can=k=>helpNow(g,p,k),r=p.shield>0?0:fizzleChance(g,p),power=nearNow(g,p)?p.power:null;
   if(g.phase==='draw'){
     if(can('lift')||can('guide')&&isFinal(g))return act(can('lift')?'lift':'guide');
-    if(can('mail')){const best=[...new Set(p.bag)].filter(c=>c[0]!=='w').map(c=>[moveOf(g,p,c)+(c[0]==='r'?-1:0),c]).sort((a,b)=>b[0]-a[0])[0];if(best&&(best[0]>=4&&p.bag.length>=9||isFinal(g)))return act('mail',best[1]);}
+    if(can('mail')){const best=[...new Set(p.bag)].filter(c=>c[0]!=='w').map(c=>[moveOf(g,p,c)+(c[0]==='r'?-1:0),c]).sort((a,b)=>b[0]-a[0])[0];if(best&&(best[0]>=(g.cfg.helpers?5:4)&&p.bag.length>=9||isFinal(g)&&(!g.cfg.helpers||best[0]>=4)))return act('mail',best[1]);}
     if(power==='climber'||power==='scrap')return near; // sooner is better: the spaces and the safer bag both help the rest of the round
     if(!p.bag.length)return null;
     const next=p.seen?p.bag.at(-1):null;
@@ -40,10 +40,13 @@ export function extraMove(g,p,{stops,value,basket}){
     if(can('fire')&&stops&&r>=.2&&!spilling(g,p)&&p.bag.some(c=>c[0]==='w'&&val(c)+heat(g,p)===7+NUM.fire))return act('fire');
     if(power==='edge'&&(!stops||r<=.3))return near;
     return null;}
+  const keep=g.cfg.helpers?TOKEN:0;
   if(g.phase==='shop'||g.phase==='gems'){
-    if(can('tow'))return act('tow');if(can('band'))return act('band');
-    if(can('photo')){const v=val(lastPlaced(p));if(v>=(isFinal(g)?1:left(g)<2?2:left(g)<4?3:4))return act('photo');}}
-  if(g.phase==='shop'&&can('trade')){const now=basket(p.coins);let best=null,gain=.4+.06*left(g);
+    if(can('tow'))return act('tow');if(can('band')&&(NUM.band>1||!keep))return act('band');
+    if(can('photo')){const v=val(lastPlaced(p))+NUM.photo;if(v>(isFinal(g)?keep:left(g)<2?2.5:left(g)<4?3.5:4.5))return act('photo');}}
+  if(g.phase==='shop'&&can('trade')){const now=basket(p.coins);let best=null,gain=.4+.06*left(g)+(keep?1.2:0);
     for(const c of tradeable(g,p)){const d=basket(p.coins+price(g,c))-now-value(c);if(d>gain){gain=d;best=c;}}if(best)return act('trade',best);}
+  if(g.phase==='shop'&&can('auction')){const d=basket(p.coins,{...p,half:1})-basket(p.coins);if(d>.8+.12*left(g)+(keep?.5:0))return act('auction');}
+  if(g.phase==='shop'&&can('junk')&&left(g)>=(keep?3:1))return act('junk');
   return null;}
-export const pickSpace=(g,p,opts)=>{const f=s=>spaceValue(g,p,s,p.boom);return f(opts[1])>f(opts[0])?opts[1]:opts[0];};
+export const pickSpace=(g,p,opts)=>{const f=s=>spaceValue(g,p,s,p.boom);return opts.reduce((a,b)=>f(b)>f(a)?b:a);};

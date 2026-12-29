@@ -251,3 +251,9 @@ button:focus-visible{outline:3px solid #2F7FD6;outline-offset:2px}
 @media(max-height:520px) and (min-width:540px){.hb{max-width:520px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hb>*{grid-column:1/-1}.hb:has(>.b.big:nth-of-type(3))>.b.big:not(.go){grid-column:auto}}
 @media(max-width:350px){.bar.lots{gap:4px!important}.bar.lots .mine,.bar.lots .rd{font-size:14px;gap:4px}.bar.lots>button{padding:0 6px!important}.crow,.chead{grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1fr)) 56px}.pics li{grid-template-columns:44px minmax(48px,1fr) 12px minmax(54px,auto) 56px}.crow>.srun,.pics .stot .srun{font-size:15px;gap:2px}.crow>.srun .pt,.pics .pt{font-size:15px}.crow>.srun .ic,.pics .pt .ic{width:14px;height:14px}}
 @media(max-height:520px) and (min-width:540px) and (max-width:699px){.bar.lots .mine,.bar.lots .rd{font-size:14px}.bar.lots>button{padding:0 6px}.bar.lots .trip{flex-basis:74px}}
+/* the newer card pictures */
+.bf{fill:#6B4A33}.bff{fill:#C79A6E}.bfe{fill:#22140A}.fl{fill:#FFD65C}.tr{fill:#2C6B4F;stroke:#2C6B4F;stroke-width:3;stroke-linejoin:round}
+.stk{stroke:#8A5A34;stroke-width:4;stroke-linecap:round}.mal{fill:#FFF9EE;stroke:#D9C3A0;stroke-width:2}.mat{fill:none;stroke:#C98A45;stroke-width:4;stroke-linecap:round}.arm{fill:none;stroke:#C98A5B;stroke-width:8;stroke-linecap:round}.hnd{fill:#C98A5B}
+.fwp{fill:#3A4450}.b1,.b2,.b3{fill:none;stroke-width:4;stroke-linecap:round}.b1{stroke:#D9432F}.b2{stroke:#E3A11F}.b3{stroke:#2A6FC9}
+.th{fill:#5E7F73}.th2{fill:#E9E2D0}.th3{fill:#3E564D}.thh{fill:none;stroke:#3E564D;stroke-width:5;stroke-linejoin:round}.thq{fill:none;stroke:#3E564D;stroke-width:4;stroke-linecap:round}.stm{fill:none;stroke:#5CA98A;stroke-width:4;stroke-linecap:round}
+.pl{fill:#7CC3C4}.pl2{fill:#4FA3A8}.hd{fill:#EBC198}.hd.rd{fill:#E0533A}.fc{fill:none;stroke:#2B211D;stroke-width:2.200;stroke-linecap:round}

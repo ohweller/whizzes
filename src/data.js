@@ -102,7 +102,12 @@ export const EVENTS = {
   clean:{t:'Spring Clean',kind:'now',d:'You may pay 2 rubies to throw away a white 1 for good.',ask:['clean','no']},
   headstart:{t:'Head Start',kind:'now',d:'Choose 3 extra spaces this round, or 1 ruby.',ask:['spaces','ruby']},
   swap:{t:'Swap Stall',kind:'now',d:'You may swap a pumpkin for a blue 1 or red 1.',ask:['b1','r1','no']},
-  underdog:{t:'Underdog',kind:'now',d:'Whoever has the fewest points gains a ruby and a pumpkin.'}
+  underdog:{t:'Underdog',kind:'now',d:'Whoever has the fewest points gains a ruby and a pumpkin.'},
+  smore:{t:'Last S\'more',kind:'now',d:'Share for 1 ruby. Or grab the last s\'more: 3 points, but only if nobody else grabs.',ask:['share','grab']},
+  bigfoot:{t:'Bigfoot Photo',kind:'round',d:'The safe pot that stops nearest to Bigfoot scores 2 points. Right on his space also wins a ruby.'},
+  fireworks:{t:'Fireworks Show',kind:'round',d:'Boom! Every pot that fizzles rolls the bonus die.'},
+  thermos:{t:'Mystery Thermos',kind:'now',d:'Take a sip and it is a coin flip: your white limit is 2 higher this round, or 1 lower.',ask:['sip','no']},
+  lastin:{t:'Last One In',kind:'round',d:'Everyone draws in step. The last pot to stop safely scores 2 points. If it is a tie, 1 each.'}
 };
 export const TWISTS = {
   rich:{t:'Rich Start',d:'Everyone starts with 3 rubies.'},

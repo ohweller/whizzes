@@ -11,7 +11,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     for gi,(bk,tw,w,h,tubes) in enumerate(GAMES):
         c=b.new_context(viewport={'width':w,'height':h});c.add_init_script(FAST);pg=c.new_page();pg.on('pageerror',lambda e:errs.append(str(e)));pg.goto('file://'+os.path.abspath(os.environ.get('PAGE') or os.path.join(os.path.dirname(__file__),'../dist/index.html')))
-        pg.evaluate("c=>{localStorage.setItem('whizzes.cfg',JSON.stringify(c));localStorage.setItem('whizzes.set',JSON.stringify({motion:'off',sound:false,buzz:false}))}",dict(exp=True,n=4,rounds=9,books=bk,tubes=tubes,big=True,overflow=True,events=True,essence=gi in(0,1,3),twists=tw,coach=gi==1));pg.reload();pg.click('[data-a=setup]');pg.wait_for_timeout(60);pg.click('[data-a=start]')
+        pg.evaluate("c=>{localStorage.setItem('whizzes.cfg',JSON.stringify(c));localStorage.setItem('whizzes.set',JSON.stringify({motion:'off',sound:false,buzz:false}))}",dict(n=4,rounds=9,books=bk,tubes=tubes,big=True,overflow=True,events=True,essence=gi in(0,1,3),helpers=gi!=1,twists=tw,coach=gi==1));pg.reload();pg.click('[data-a=setup]');pg.wait_for_timeout(60);pg.click('[data-a=start]')
         # a richer bag, so every color's question comes up
         pg.evaluate("()=>{const g=__whizz.S().g,m=g.players[0];for(const c of['p1','p1','p1','p1','y1','y2','g1','g2','r1','r2','t1','t1','b1','o6'])if(g.supply[c]){g.supply[c]--;m.bag.unshift(c);}m.rubies+=2;}")
         t0=time.time();dead=0;moves=0

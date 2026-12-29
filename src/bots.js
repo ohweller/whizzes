@@ -3,7 +3,7 @@
 import {TRACK,BOOKS,UNLOCK,TUBES} from './data.js';
 import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';import {closer,canClose} from './closer.js';import {load,brainShop,brainDraw,brainPeek,knowsShop,knowsDraw} from './brain.js';
 import {RATING,potBonus,chipBonus,thriftBonus,extraMove,pickSpace} from './essencebots.js';
-import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden,twinsOk,secondOff} from './engine.js';
+import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden,twinsOk,secondOff,cartCost} from './engine.js';
 // Lists the levels. The level:style names and the names from earlier versions are in here too, so every
 // Object.hasOwn(LEVELS,bot) check accepts them, but they stay out of Object.keys and Object.entries.
 export const LEVELS={},STYLES=STYLE_BLOCKS;export {DEFAULT};
@@ -41,9 +41,9 @@ const chipV=(g,c)=>{ // rough worth of owning a chip, by rule version
   const B={o:{1:.75,2:v===6?6.6:.75},k:{1:1.9,2:2.1,5:2.5,6:2.3},g:{1:.9+.62*v,2:1+.8*v,3:.6+.85*v,4:.8+.68*v,5:.7+.7*v,6:1.1+.62*v},b:{1:.5+1.15*v,2:.7+.95*v,3:1+.72*v,4:.6+.95*v,5:.4+.95*v,6:1+.8*v},r:{1:.4+1.0*v,2:.9+.8*v,3:.7+.95*v,4:1.1+.85*v,5:.8+.88*v,6:.9+.85*v},y:{1:1.7+.8*v,2:1.6+.75*v,3:1.7+.75*v,4:1.6+.8*v,5:2.3+.8*v,6:1.7+.8*v},p:{1:1.9,2:2.6,3:1.8,4:2,5:2.1,6:3.7},t:{1:2.1,2:2.8,3:4.2,4:2.2,5:3.8,6:.75}}[k][b];
   return (B+.25)*(.35+.11*L);};
 // Every basket the player could buy. The list is already limited to chips on sale, so only colours and coins need checking.
-function baskets(g,p,money=p.coins,most){const twins=most===undefined&&twinsOk(g,p),off=twins?secondOff(g,p):0;most??=maxBuy(g);const l=shopList(g).filter(x=>x.open&&x.left&&x.price<=money),r=[[]];
+function baskets(g,p,money=p.coins,most){const twins=most===undefined&&twinsOk(g,p),off=twins?secondOff(g,p):0,shop=most===undefined;most??=maxBuy(g);const l=shopList(g).filter(x=>x.open&&x.left&&x.price<=money*(p.half&&shop?2:1)),r=[[]];
   const go=(i,basket,coins)=>{for(let j=i;j<l.length;j++){const{c,price}=l[j];const again=basket.some(x=>x[0]===c[0]);if(price-(again?off:0)>coins||again&&(!twins||new Set(basket.map(x=>x[0])).size<basket.length||basket.includes(c)&&l[j].left<2))continue;const n=[...basket,c];r.push(n);if(n.length<most)go(twins?j:j+1,n,coins-price+(again?off:0));}};
-  go(0,[],money);return r;}
+  go(0,[],p.half&&shop?999:money);return p.half&&shop?r.filter(c=>cartCost(g,p,c)<=money):r;}
 // ---- watching the rivals
 const ownBag=p=>[...p.bag,...(p.away||[]),...(p.stash?[p.stash]:[]),...p.pot.map(x=>x.c),...p.aside,...(p.bowl||[]),...(p.hold||[]),...(p.next||[])],count=(p,k)=>ownBag(p).filter(c=>c[0]===k).length;
 // My blacks against each neighbour's: 0 behind both, 1 level with one, 2 ahead of one, 3 level with both, 4 ahead of one and level with one, 5 ahead of both.
@@ -121,12 +121,18 @@ function shop(g,p,lv,rand,money,most,full){const b=baskets(g,p,money,most),L=pla
   for(const c of b){const v=c.reduce((a,x)=>a+worthOf[x]*(1+lv.slips*(rand()-.5)),0)*(c.length>1?two:1)+(hs&&most===undefined?thriftBonus(g,p,c)*scale:0);if(v>bv){bv=v;bc=c;}}return full?{v:bv/scale,worth:c=>worthOf[c]/scale}:bc;}
 // A held chip is best used at once, while the flask can still take back a white. One that would fizzle waits: it has to be used in the end anyway.
 const useNow=(g,p)=>(p.hold||[]).findIndex(c=>!wouldFizzle(g,p,c));
+// Two round cards that are about where or when you stop.
+function eventMove(g,p,m){if(g.phase!=='draw'||!m||p.st!=='draw')return m;const r=p.shield>0?0:fizzleChance(g,p),R=g.players.filter(q=>q!==p);
+  if(g.event==='lastin'&&m.t==='stop'&&p.bag.length&&p.pos<52&&r<.25&&R.filter(q=>q.st==='draw').length===1)return{t:'draw',forEvent:1};
+  if(g.event==='bigfoot'&&m.t==='draw'&&r>.08){const d=Math.abs(score(p)-g.foot);if(d<=1&&!R.some(q=>!q.boom&&Math.abs(score(q)-g.foot)<d))return{t:'stop',forEvent:1};}
+  return m;}
 // The usual move, with the Essence extras first when they are in the game.
 export function decide(g,i,rand=Math.random,level){
-  const p=g.players[i],q=p?.asks[0];if(!g.cfg.essence||q)return usual(g,i,rand,level);
+  const p=g.players[i],q=p?.asks[0];if(q)return usual(g,i,rand,level);if(g.event==='lastin'||g.event==='bigfoot'){const m=eventMove(g,p,usual(g,i,rand,level));if(m?.forEvent)return{t:m.t};if(!g.cfg.essence&&!g.helpers)return m;}
+  if(!g.cfg.essence&&!g.helpers)return usual(g,i,rand,level);
   if(g.phase==='draw'?p.st!=='draw'||p.ready:g.phase==='shop'?p.cart:g.phase==='gems'?p.rdone:true)return usual(g,i,rand,level);
   const m=g.phase==='draw'?usual(g,i,rand,level):null,lv={...levelOf(level||p.bot),slips:0};let one;
-  const x=m&&!['draw','stop'].includes(m.t)?null:extraMove(g,p,{stops:m?.t==='stop',value:c=>(one??=shop(g,p,lv,rand,999,undefined,true)).worth(c)||0,basket:money=>shop(g,p,lv,rand,money,undefined,true).v});
+  const x=m&&!['draw','stop'].includes(m.t)?null:extraMove(g,p,{stops:m?.t==='stop',value:c=>(one??=shop(g,p,lv,rand,999,undefined,true)).worth(c)||0,basket:(money,q=p)=>shop(g,q,lv,rand,money,undefined,true).v});
   // Never go past the end of the road on a tip.
   if(x&&!(x.t==='draw'&&p.pos>=52&&!g.cfg.overflow))return x;return m||usual(g,i,rand,level);}
 function usual(g,i,rand=Math.random,level){
@@ -136,7 +142,7 @@ function usual(g,i,rand=Math.random,level){
     switch(q.k){
       case'near':{let b=null,bv=-99;for(const k of q.opts){const v=RATING[k]+(rand()-.5)*12;if(v>bv){bv=v;b=k;}}return A(b);} // they are close to even, so a little chance keeps the table varied
       case'ess':return A(pickSpace(g,p,q.opts));
-      case'event':{const o=q.opts;if(q.ev==='bets')return A(String(Math.max(0,Math.min(o.length-1,Math.round(g.players.length*.3+rand()-.5)))));if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
+      case'event':{const o=q.opts;if(q.ev==='smore'){const n=g.players.length;return A(rand()<[0,0,.45,.35,.28,.22][n]+(g.players.every(q=>q.pts>=p.pts)?.12:0)?'grab':'share');}if(o.includes('sip'))return A(g.players.some(q=>q.pts>p.pts)?'sip':'no');if(q.ev==='bets')return A(String(Math.max(0,Math.min(o.length-1,Math.round(g.players.length*.3+rand()-.5)))));if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
       case'peek':{let best=null,bv=0;const pw=L?L.peekWhite:1.6,pc=L?L.peekColor:1;q.chips.forEach((c,j)=>{const f=wouldFizzle(g,p,c);if(f)return;let v=moveOf(g,p,c)-(c[0]==='w'?val(c)*pw:0)+(c[0]!=='w'?pc:0);if(v>bv){bv=v;best=j;}});return A(lv.brain&&knowsDraw(g,p)?brainPeek(g,i,best):best);}
       case'putback':return A(true);
       case'aside':return A(q.chips.map(()=>'pot'));

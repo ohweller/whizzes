@@ -2,6 +2,7 @@
 // Marks inside a text are drawn by the screens:
 //   [w3] a chip, [ruby] [coin] [star] [flask] an icon, [coin 15] an icon with a number.
 import {TUBES,EVENTS,TWISTS,EXTRAS} from './data.js';
+import {HELPERS} from './essence.js';
 export const MARK=/\[(\w+)(?: (\d+))?\]/g;
 // Turns marked text into HTML. text(s) handles the plain parts, draw(name,number) the marks.
 export const fill=(s,draw,text=x=>x)=>{let o='',at=0;for(const m of s.matchAll(MARK)){o+=text(s.slice(at,m.index))+draw(m[1],m[2]);at=m.index+m[0].length;}return o+text(s.slice(at));};
@@ -111,8 +112,8 @@ export const RULES=[
     'The big pot is on unless you turn it off. The rest are off unless you pick them.',
     ...Object.values(EXTRAS).map(t=>`${t.t}: ${t.d}`),
     'Locoweed: one more color to buy, from round 1. How far it moves you changes. Tap it to see how.']},
-  {id:'essence',title:'Essence and neighbors',lines:[
-    'An expansion you can switch on in the game setup. It is off unless you turn it on.',
+  {id:'essence',title:'Expansion: Essence',lines:[
+    'Part of the expansion. Switch it on in the game setup.',
     '3 neighbors come out each game. At the start everyone picks 1 of them. Several people can pick the same one.',
     'When everyone has finished drawing, and before the bonus die, your essence goes up from 0. Everybody counts, fizzled or not.',
     'It goes up 1 for each different color in your pot. White does not count. Locoweed does, and so do chips in the big pot. Chips set aside do not.',
@@ -120,13 +121,18 @@ export const RULES=[
     'It goes up 1 more if your whites add up to exactly 7.',
     'It goes up 1 more for each player right next to you whose pot fizzled. With 2 players that is 1 at most, otherwise 2.',
     'The flask stops at space 10.',
-    'Spaces 1, 3 and 5 give a rat tail: you start the next round 1 space further. Spaces 7 and 8 give 1 point. Spaces 9 and 10 give 2 points.',
-    'Spaces 2, 4 and 6 give nothing. You may go down to a lower space when it pays something you would rather have.',
+    'Every neighbor has different prizes for the 10 spaces. You get the prize of the space you stop on. A rat tail means you start the next round 1 space further.',
+    'Some spaces give nothing. You may go down to a lower space when it pays something you would rather have.',
     'Your neighbor helps on top of that. Some pay out right away, by the space you reached. For others you spend essence.',
     'The essence you reached is yours to spend in the next drawing part, as often as you can pay. What is left is gone at the next count.',
-    'In the last round there are no prizes and no neighbor pays. Every space is 1 point.',
-    'Each game has 3 helpers. You have 3 tokens, one for each helper, so each works once for you. They are free.',
-    'A helper\'s button shows up when it can work: before your first draw, while you draw, or at the stall.']},
+    'In the last round there are no prizes and no neighbor pays. Every space is 1 point.']},
+  {id:'favors',title:'Expansion: Favors',lines:[
+    'Part of the expansion. It works with Essence or without it.',
+    'There are 3 types of favor: Fireside, Market and Sundown. Every game has one of each type. Pick them in the game setup, or leave it to chance.',
+    'Each favor works once a game for every player, and it is free.',
+    'Fireside favors are for while you draw, Market favors are for the stall, and Sundown favors are for after the scores.',
+    'Every favor you have not used by the end of the game is worth 2 points.',
+    ...Object.values(HELPERS).filter(h=>h.type).map(h=>`${h.t}: ${h.d}`)]},
   {id:'players',title:'2 to 5 players',lines:[
     '2 to 5 can play. Bots count as players.',
     '2 players: match your rival on black chips, with at least 1, and your start moves up 1. Have more and you also get a ruby.',

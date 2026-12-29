@@ -100,7 +100,7 @@ def three(b):full(b,'three',['Hailey','Sam','Jo'],cfg=NINE,shots='three',reload=
 def five(b):full(b,'five',['Hailey','Sam','Jo','Alexandrina','Max'],cfg=dict(rounds=9,events=True),sizes=True)
 def bot(b):full(b,'bot',['Hailey','Sam'],bots=2,cfg=dict(rounds=9,events=True,tubes=True),shots='bot',reload=True)
 def sets(b): # every chip version that asks something, with tubes and all the extras
-    for n,books in enumerate([dict(g=4,b=1,r=2,y=1,p=1),dict(g=2,b=1,r=6,y=6,p=4,t=4),dict(g=5,b=6,r=6,y=5,p=5,k=5,t=2)]):full(b,f'sets{n}',['Hailey','Sam','Jo'],bots=n%2,cfg=dict(rounds=5,events=True,tubes=True,exp=True,big=True,books=books),shots=f'sets{n}',reload=n==1)
+    for n,books in enumerate([dict(g=4,b=1,r=2,y=1,p=1),dict(g=2,b=1,r=6,y=6,p=4,t=4),dict(g=5,b=6,r=6,y=5,p=5,k=5,t=2)]):full(b,f'sets{n}',['Hailey','Sam','Jo'],bots=n%2,cfg=dict(rounds=5,events=True,tubes=True,big=True,books=books),shots=f'sets{n}',reload=n==1)
 def together(b):full(b,'together',['Hailey','Sam','Jo'],bots=1,cfg=dict(rounds=5,events=True,twists=dict(together=True)),shots='tog',reload=True,sizes=True);full(b,'secret',['Hailey','Sam'],cfg=dict(rounds=5,events=False,books=dict(g=1,b=1,r=2,y=1,p=1),twists=dict(together=True,hidden=True)),shots='sec',reload=True)
 def cards(b): # each event card once, put on top of the pile before round 2
     p=new(b);H=p.home
@@ -131,7 +131,7 @@ def offline(b): # installed by one visit, then no server and no network at all
     p=new(b,'http://127.0.0.1:9020/');p.wait_for_function("navigator.serviceWorker.controller");p.wait_for_function("caches.open('whizzes-1').then(c=>c.keys()).then(k=>k.length===6)");srv.shutdown();srv.server_close();p.context.set_offline(True);errs.clear()
     p.reload();tap(p,'friends');shot(p,'offline-friends');setup(p,['Hailey','Sam','Jo'],cfg=dict(rounds=5));tap(p,'pstart');c=go(p,[],reload=True);errs[:]=[e for e in errs if 'ERR_INTERNET' not in e and 'Failed to load' not in e];check(p,[],c,'offline');p.context.close();shutil.rmtree(D)
 def essence(b): # the essence, the neighbors and the helpers
-    base=dict(rounds=5,events=True,tubes=True,exp=True,essence=True)
+    base=dict(rounds=5,events=True,tubes=True,essence=True,helpers=True)
     full(b,'ess',['Hailey','Sam','Jo'],bots=1,cfg=base,shots='ess',reload=True,sizes=True)
     full(b,'essstep',['Hailey','Sam'],cfg=dict(base,tubes=False,twists=dict(together=True,rich=True)),shots='essstep',reload=True,sizes=True)
 ALL=dict(essence=essence,names=names,lock=lock,two=two,three=three,five=five,bot=bot,sets=sets,together=together,cards=cards,offline=offline)

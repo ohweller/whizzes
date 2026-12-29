@@ -34,3 +34,8 @@
 @media(max-width:380px){.hs.full .hme:not(.mt){display:none}}
 .hs.full{gap:5px}.hs.full .hbtn{padding-left:5px;padding-right:5px}.hs.full .hbtns{gap:4px}
 @media(max-height:640px){.panel:has(.coach:not(.off)):has(.side):has(.hs) .evt{display:none}}
+
+.espaces.erow{gap:4px;margin:10px 0 0;grid-template-columns:repeat(5,minmax(0,1fr))}.espaces.erow li{min-height:42px;border-radius:9px;font-size:14px;background:#00000012}.espaces .st{white-space:nowrap}.espaces li>.chip{--s:22px}
+.favs{display:flex;gap:7px}.favs i{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--gold);color:#2A1E05}.favs i .hic{width:17px;height:17px}.favs i.off{background:transparent;color:inherit;opacity:.35}.hs.fv .htrail{flex:1 1 100px;min-width:96px}.exp .row .hic{width:30px;height:30px;flex:none}
+.ver .hic{width:30px;height:30px;flex:none}
+.npick button{display:block;width:100%}.npick .espaces.erow{width:100%}
