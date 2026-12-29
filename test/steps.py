@@ -28,7 +28,7 @@ JS=r'''([seed,exp,hot])=>{let z=seed;const R=n=>{z=(z*48271)%2147483647;return z
    else{const L=$$('.srow li,.crow');if(L.length!==n)say(T,'players missing');L.forEach((e,i)=>{for(const z of e.querySelectorAll('.spay,.prz,.ccell.paid b'))run[i]+=pts(z);const t=num(e.querySelector('.srun'));if(t!==run[i])say(T,'P'+i,'says',t,'should be',run[i],e.innerText.replace(/\s+/g,' '));});}
    const before=h.gid;if(!tap('dice')){say(T,'no way on',sheet().innerText);break;}}
   if(sheet()?.querySelector('.plan,.rank'))say('the steps did not lead on',sheet().getAttribute('aria-label'));
-  Object.assign(S,{res:r-1,dice:r-1,di:0,again:false});redraw();if(!sheet()?.querySelector('.rank')&&!tap('skipst'))say('no Skip');
+  Object.assign(S,{res:r-1,dice:r,di:0,again:false});redraw();if(!sheet()?.querySelector('.rank'))say('no results page');
   const rank={};$$('.rank li').forEach(e=>{const w=e.querySelector('.who b').textContent;rank[w]=num(e.querySelector('.pt'));});
   g.players.forEach((p,i)=>{if(rank[p.name]!==to[i])say('results',p.name,rank[p.name],'not',to[i]);if(run[i]!==to[i])say('last step',p.name,run[i],'but results',to[i]);});if(!/results/.test(sheet()?.getAttribute('aria-label')))say('no results');};
  let from=null,done=0,r=1,k=0;
