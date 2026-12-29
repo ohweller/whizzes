@@ -2,7 +2,7 @@
 // The real network behind room.js: phones find each other through a PeerJS signalling server, then talk directly.
 //   claim(id,{ok,taken,fail,link,twin}) -> {up,close(),check()}     dial(ids,{link,fail}) -> {close()}
 // Promise to room.js: once something is closed, nothing more is ever heard from it.
-import {Peer} from 'peerjs';
+const newPeer=(...a)=>new(require('peerjs').Peer)(...a); // PeerJS starts up at the first use, so playing alone never pays for it
 const FLUSH=300;       // a closed link lives this much longer, so its last message gets out
 const OPEN_WAIT=12000; // give up on a link that hasn't opened by then
 const SIGN_WAIT=9000;  // give up on signing in to the signalling server
@@ -27,7 +27,7 @@ function opening(c,half,all,got){
 
 /* ---- one sign-in to the signalling server. Losing it never touches links that are already open ---- */
 function station(id,opts,on,lazy){
-  const peer=new Peer(id,opts),links=new Set(),half=new Set();let dead=false,ever=false,up=false,tries=0,refused=0,retry=0,watch=0,ping=0,began=0,echoes=false,why='';
+  const peer=newPeer(id,opts),links=new Set(),half=new Set();let dead=false,ever=false,up=false,tries=0,refused=0,retry=0,watch=0,ping=0,began=0,echoes=false,why='';
   const me={links,get up(){return up;},get dead(){return dead;},
     // Is the sign-in still real? A phone that slept can hold a dead socket without knowing it.
     check(){if(dead)return;if(!up){if(retry){clearTimeout(retry);retry=0;}again();return;}

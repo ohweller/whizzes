@@ -170,5 +170,5 @@ const RAFT=(()=>{const rv='var(--river)',d=mix(rv,'#0E3A4A',38),l=mix(rv,'#fff',
 // Repeated parts are drawn once per place and reused. @ becomes the place's own prefix, so no two places share an id.
 const PARTS={f:FAR,n:NEAR,p:CREW,c:P('currentColor','M-3.2 0C-3.2 -4 3.2 -4 3.2 0z')+'<ellipse cy="-5" rx="1.7" ry="2.1"/>'};
 const tidy=(s,i)=>('<defs>'+Object.keys(PARTS).filter(k=>s.includes('#@'+k)).map(k=>`<g id="@${k}">${PARTS[k]}</g>`).join('')+'</defs>'+s).replaceAll('@','pl'+i).replace(/style="(fill|stroke):(#\w+|currentColor)"/g,'$1="$2"').replace(/([\d.]) -/g,'$1-').replace(/([ ,\-a-zA-Z])0\.(?=\d)/g,'$1.');
-const ALL=[CROUCH,MOOSE,STAGE,GOLF,POOL,RAFT].map(tidy);
-export {ALL};
+const[A,B,C,D,E,F]=[CROUCH,MOOSE,STAGE,GOLF,POOL,RAFT].map(tidy);
+export {A as CROUCH,B as MOOSE,C as STAGE,D as GOLF,E as POOL,F as RAFT};

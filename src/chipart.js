@@ -1,6 +1,6 @@
 // Chip art: every set draws its own nine symbols. All of it is original to this game.
-// One <symbol> per chip holds a group per set; the look in use shows its group through a CSS variable (--v0, --v1 ...),
-// so a set switches with the data-chips attribute alone. Colours come from CSS variables too: --f symbol, --c chip colour, --ac accent.
+// One <symbol> per chip (#i-w and so on) holds the drawing of the set in use only: every chip on screen copies its whole symbol.
+// looks.js swaps the drawings when the set changes. Colours come from CSS variables: --f symbol, --c chip colour, --ac accent.
 const star=(cx,cy,n,R,r,rot=-90,span=360)=>'M'+Array.from({length:n*2+(span<360?1:0)},(_,i)=>{const a=(rot+i*span/(n*2))*Math.PI/180,q=i%2?r:R;return(cx+q*Math.cos(a)).toFixed(1)+' '+(cy+q*Math.sin(a)).toFixed(1);}).join('L')+'z';
 const P=(d,c='')=>`<path ${c?`class="${c}" `:''}d="${d}"/>`,C=(x,y,r,c='')=>`<circle ${c?`class="${c}" `:''}cx="${x}" cy="${y}" r="${r}"/>`,E=(x,y,rx,ry,c='',rot=0)=>`<ellipse ${c?`class="${c}" `:''}cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"${rot?` transform="rotate(${rot} ${x} ${y})"`:''}/>`,U=(k,c='')=>`<use ${c?`class="${c}" `:''}href="#p-${k}"/>`;
 // A cut stone: outer corners, a flat table in the middle, and facets between, each shaded by the way it faces. dark = smoky table.
@@ -50,7 +50,7 @@ export const SETS={
     k:P('M9 14L25 5l15 11 1 20-18 7L7 33z')+[[9,14],[25,5],[40,16],[41,36],[23,43],[7,33]].map(q=>C(...q,4.2)).join(''),
     t:U('t')},
   // Gems: every colour its own cut, set in a stone of the same colour
-  gems:{
+  get gems(){return{
     w:gem([[8,14],[15,23],[18,46],[5,42],[2,27]],10,31,.3,1)+gem([[41,13],[46,26],[43,42],[30,46],[33,22]],38,31,.3,1)+gem([[24,0],[34,12],[35,39],[29,47],[19,47],[13,39],[14,12]],24,28,.6,1),
     o:P('M20 11l1-8 6-2.500 2.500 3-1.500 7.500z')+P('M20 11l1-8 6-2.500-2 10.500z','zk')+gem([[24,12],[33,8.5],[42,14],[46.5,26],[42,39],[33,46],[24,44],[15,46],[6,39],[1.5,26],[6,14],[15,8.5]],24,27.5,.62),
     g:gem([[14,1.5],[34,1.5],[42,9.5],[42,38.5],[34,46.500],[14,46.500],[6,38.5],[6,9.5]],24,24,.62),
@@ -59,7 +59,7 @@ export const SETS={
     y:gem(ring(12,22.5,22.5),24,24,.63),
     p:gem([[24,-1],[34,9],[39.5,24],[34,39],[24,49],[14,39],[8.5,24],[14,9]],24,24,.7),
     k:gem([[24,0],[48,24],[24,48],[0,24]],24,24,.62,1),
-    t:gem([0,1,2,3,4].flatMap(i=>[[-22,20.5],[0,24],[22,20.5],[36,14.5]].map(([a,r])=>{const t=(a+i*72)*Math.PI/180;return[24+r*Math.sin(t),25-r*Math.cos(t)];})),24,25,.66)},
+    t:gem([0,1,2,3,4].flatMap(i=>[[-22,20.5],[0,24],[22,20.5],[36,14.5]].map(([a,r])=>{const t=(a+i*72)*Math.PI/180;return[24+r*Math.sin(t),25-r*Math.cos(t)];})),24,25,.66)};},
   // Cut paper: autumn leaves in layers, inside a cut frame
   paper:{
     w:cut(star(24,24,15,24,14.5)),
@@ -72,5 +72,5 @@ export const SETS={
     k:cut('M7 15c0-6 8-9.500 17-9.500s17 3.500 17 9.500c0 2-1.500 3-3.500 3h-27C8.500 18 7 17 7 15zM22.500 1.500h3V7h-3zM8 20.500h32C40 33 33 43 24 47.500 15 43 8 33 8 20.500z','M13 11.500l5 5M20 8l6 8.500M28 7.500l6 8'),
     t:U('t','zp')+`<g transform="translate(.9 1.5)">${U('t','zk')}</g>`+U('t','zf')},
 };
-export const ORDER=Object.keys(SETS);
-export const CHIPSYMS=SPIRE+'wogbrypkt'.split('').map(k=>`<symbol id="i-${k}" viewBox="0 0 48 48">${ORDER.map((s,i)=>`<g class="v${i}">${SETS[s][k]}</g>`).join('')}</symbol>`).join('\n');
+export const symbols=(set,id)=>Object.entries(SETS[set]).map(([k,art])=>`<symbol id="${id}-${k}" viewBox="0 0 48 48">${art}</symbol>`).join('');
+export const CHIPSYMS=SPIRE+'<g id="chipset"></g>';

@@ -45,7 +45,7 @@ try:
         p.context.close()
         # a clash: the guest has the old version, the host the new one
         S=f'{U}?sig={SIG}';set1="n=>localStorage.setItem('whizzes.set',JSON.stringify({name:n,motion:'off',sound:false}))"
-        deploy('old1','0.1.0');q=phone(b,S);q.evaluate(set1,'Sam');q.reload()
+        deploy('old1','0.1.0');q=phone(b,S);q.evaluate(set1,'Sam');q.reload();q.wait_for_timeout(1500) # its first look for a new version comes just after the page is drawn
         deploy('new2','0.2.0');h=phone(b,S);h.evaluate(set1,'Hailey');h.reload();tap(h,'friends');tap(h,'newroom');h.wait_for_selector('.seats li',timeout=15000);code=h.evaluate("__whizz.F.room.code")
         tap(q,'friends');q.fill('#cd',code);tap(q,'joinroom');q.wait_for_selector('[data-a=freshen]',timeout=20000);assert q.evaluate(B)=='old1';q.wait_for_timeout(300);q.screenshot(path=OUT+'/clash.png')
         tap(q,'freshen');build(q,'new2');h.wait_for_function("__whizz.F.room.lobby.length===2",timeout=20000);ok('clash, guest behind: Refresh now fetched the new one and went back into the room')

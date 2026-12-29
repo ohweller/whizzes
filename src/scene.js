@@ -1,7 +1,7 @@
 // The Garden Valley view, drawn once when the page loads. Every colour is a CSS variable, so themes only change style.css.
-import {ALL} from './places-a.js';
-const [CROUCH,MOOSE,STAGE,GOLF,POOL,RAFT]=ALL;
-import {KIRKHAM,ELKS,SLEIGH,CAMP,BRIDGE,LOOKOUT,BALSAM,LUPINE,COTTONTAIL,BOULDERS,CORDS,CANOES} from './wild.js';
+// The places are worked out the first time they are needed, not while the page opens: esbuild runs a file when require asks for it.
+let ART;const art=n=>(ART??={...require('./places-a.js'),...require('./wild.js')})[n];
+export const warm=()=>{art('CAMP');};
 let sd=1;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;},f1=n=>+n.toFixed(1);
 const pts=a=>a.map((p,i)=>(i?'L':'M')+f1(p[0])+' '+f1(p[1])).join('');
 // one far ridge line, softly uneven
@@ -29,7 +29,9 @@ export const pot=(chips=[],now)=>`<g class="cpot ${now?'on':''}"><ellipse cy="7"
 <ellipse cy="-75" rx="43" ry="11.500" class="iron3"/><ellipse cy="-75" rx="37" ry="8.500" class="brew"/>${chips.slice(-5).map((c,i,a)=>`<g class="c-${c[0]}" transform="translate(${((i-(a.length-1)/2)*15).toFixed(1)} ${-78+(i%2?2.5:-1.5)})"><ellipse rx="8.500" ry="6.500" class="fchip"/><text y="3.800" class="fnum">${c[1]||''}</text></g>`).join('')||'<circle cx="-13" cy="-76" r="3" class="bub"/><circle cx="4" cy="-73.500" r="4" class="bub"/><circle cx="18" cy="-77" r="2.500" class="bub"/>'}
 ${RING}</g>`;
 // The fireplace fills the big window, so the fire and the pot can be seen from the road.
-export const cabinArt=(chips,now)=>`<g class="cabin"><ellipse cx="3" cy="1" rx="56" ry="4" class="shd"/><path d="M34 -62c-4 -5 4 -8 0 -13s5 -8 2 -13" class="smoke"/><path d="M28 -36V-60H40V-30z" class="st1"/>${STONES}<path d="M26.500 -60h15v-3h-15z" class="st2"/>
+let lastCabin=['',''];
+export const cabinArt=(chips,now)=>{const k=chips+'|'+now;if(k!==lastCabin[0])lastCabin=[k,drawCabin(chips,now)];return lastCabin[1];};
+const drawCabin=(chips,now)=>`<g class="cabin"><ellipse cx="3" cy="1" rx="56" ry="4" class="shd"/><path d="M34 -62c-4 -5 4 -8 0 -13s5 -8 2 -13" class="smoke"/><path d="M28 -36V-60H40V-30z" class="st1"/>${STONES}<path d="M26.500 -60h15v-3h-15z" class="st2"/>
 <path d="M20 -8V-28H49V-8z" class="log2"/><path d="M27 -24.500h8.500v14H27zM38 -24.500h8.500v14H38z" class="glow"/><path d="M31.200 -24.500v14M42.200 -24.500v14M27 -17.500h8.500M38 -17.500h8.500" class="mul"/><path d="M12 -45H43L55 -25.500H16z" class="roof"/><path d="M16 -27.500H54L55.200 -24.800H16z" class="roof2"/>
 <path d="M-27 -8V-35L-2 -61 23 -35V-8z" class="log"/><path d="M-22 -9V-35.500L-2 -56 18 -35.500V-9z" class="glow"/><path d="M-22 -9V-20H18V-9z" class="glow2"/><path d="M-22 -22.500H18M-12 -46V-9M8 -46V-9" class="mul"/><path d="M-2 -58V-9" class="beam"/><path d="M-24 -35.500H20M-24.500 -9V-37M20.500 -9V-37M-14 -35.500L-2 -47 10 -35.500" class="beam"/>
 <path d="M-9 -34V-49L-2 -55.500 5 -49V-34z" class="st1"/><path d="M-21 -9V-37H17V-9z" class="st1"/><path d="M-19.500 -34h5M-12 -35.500h6M8 -35.500h6M-20 -28h3.500M12.500 -27h3.500M-20 -20h3.500M12.500 -19h3.500M-20 -13h3.500M12.500 -13h3.500M-6 -44h4M0 -48h3" class="stl"/><path d="M-15.500 -9V-31C-10 -35.500 6 -35.500 11.500 -31V-9z" class="fbox"/><path d="M-23 -39.500H19V-36.500H-23z" class="roof"/><g transform="translate(-2 -11) scale(.255)">${pot(chips,now)}</g>
@@ -40,8 +42,8 @@ export const cabin=cabinArt([],false);
 // Pictures for a few of the round cards.
 const box=(v,b)=>`<svg class="evart" viewBox="${v}" aria-hidden="true">${b}</svg>`;
 export const CARDART={
-  stampede:box('-80 -58 160 64',`<g class="run">${ELKS}</g><g class="run r2" transform="translate(-52 -2) scale(.72)">${ELKS}</g><g class="run r3" transform="translate(56 0) scale(.6)">${ELKS}</g><path d="M-78 3H78" class="dust"/>`),
-  bets:box('-44 -52 88 58',CAMP),
+  get stampede(){const e=art('ELKS');return box('-80 -58 160 64',`<g class="run">${e}</g><g class="run r2" transform="translate(-52 -2) scale(.72)">${e}</g><g class="run r3" transform="translate(56 0) scale(.6)">${e}</g><path d="M-78 3H78" class="dust"/>`);},
+  get bets(){return box('-44 -52 88 58',art('CAMP'));},
   raccoon:box('-60 -52 120 58','<path d="M-52 4C-58 -20 -46 -28 -30 -28S-4 -20 -10 4z" class="rbag"/><path d="M-44 -27C-38 -36 -22 -36 -16 -27z" class="rbag2"/><g class="peek"><path d="M4 4C2 -12 8 -20 24 -20S46 -12 44 4z" class="rf"/><path d="M8 -36L6 -50 19 -43zM40 -36L42 -50 29 -43z" class="rf"/><ellipse cx="24" cy="-29" rx="21" ry="16" class="rf"/><path d="M4 -31C10 -39 20 -36 24 -31 28 -36 38 -39 44 -31 40 -23 30 -23 24 -27 18 -23 8 -23 4 -31z" class="rm"/><circle cx="15" cy="-31" r="3" class="re"/><circle cx="33" cy="-31" r="3" class="re"/><ellipse cx="24" cy="-22" rx="8" ry="6" class="rw"/><ellipse cx="24" cy="-24" rx="3.200" ry="2.200" class="rm"/><path d="M6 -6C-2 -8 -10 -10 -14 -16" class="rarm"/><circle cx="-17" cy="-20" r="8" class="rchip"/></g>')};
 const STARS=(()=>{sd=77;let s='';for(let i=0;i<90;i++)s+=`<circle cx="${f1(-480+rn()*1360)}" cy="${f1(-330+rn()*370)}" r="${(.5+rn()**3*1.3).toFixed(2)}"/>`;return`<g class="stars">${s}</g>`;})();
 const body=`<circle cx="306" cy="52" r="58" class="halo"/><circle cx="306" cy="52" r="15" class="sun"/><path d="${ridge(11,88,20,26)}" class="m1"/><path d="${ridge(23,104,22,22)}" class="m2"/>${PO.map(i=>PK[i]).map(p=>`<path d="${p.shade}" class="ms"/><path d="${p.lit}" class="ml"/><path d="${p.ss}" class="ss2"/><path d="${p.sl}" class="sl2"/>`).join('')}<path d="M-520 118C-200 104 60 112 200 112S560 100 920 120V420H-520z" class="mist"/><path d="${FAR}" class="t1"/><path d="M-520 126C-200 116 40 124 200 122S600 116 920 128V500H-520z" class="g1"/><path d="${MID}" class="t2"/><path d="M-520 178C-240 140 20 146 200 140S640 142 920 182V500H-520z" class="g2"/><path d="M-520 262C-200 214 60 226 210 214S640 214 920 266V600H-520z" class="g3"/>`;
@@ -55,22 +57,22 @@ export const overArt=`<svg class="ohill" viewBox="0 -60 390 250" preserveAspectR
 export const bagTop=`<svg class="neck" viewBox="0 0 340 150" aria-hidden="true"><path d="M58 42C76 6 264 6 282 42 276 76 64 76 58 42z" class="bgin"/><path d="M58 42C44 22 72 8 92 18 108 2 138 6 152 15 170 2 200 2 212 14 230 2 258 6 266 20 288 14 298 28 282 42 268 24 246 26 232 30 214 20 194 22 178 29 160 20 138 22 122 30 100 24 78 24 58 42z" class="bgback"/><path d="M58 42C70 60 92 54 106 62 124 54 140 66 158 64 174 72 196 60 212 66 228 56 248 62 258 56 272 56 278 50 282 42 286 58 276 70 278 82H62C64 70 54 58 58 42z" class="bgrim"/><path d="M62 80H278C318 92 340 118 340 151H0C0 118 22 92 62 80z" class="bgbody"/><path d="M100 88q-6 8-16 19M138 90q-3 8-7 18M202 90q3 8 7 18M240 88q6 8 16 19" class="bgfold"/><path d="M60 80C110 92 230 92 280 80" class="cord"/><g class="bow"><path d="M232 87C212 70 196 88 210 97 220 102 230 94 232 87 236 72 256 68 260 82 260 94 242 96 232 87zM232 87C228 98 220 102 222 112M232 87C240 96 246 98 248 108" class="cord"/><circle cx="232" cy="87" r="5" class="knot"/></g></svg>`;
 /* Places beside the road: space, name, drawing. Our own simple scenes, about 72 wide and 50 tall, standing on y 0. Add, move or rename one here and nowhere else. */
 export const LANDMARKS=[
- [3,'Crouch town center',CROUCH],
- [6,'Moose meadow',MOOSE],
- [9,'Terrace Lakes golf course',GOLF],
- [12,'Starlight Mountain Theatre',STAGE],
- [15,'Warm pool',POOL],
- [18,'Payette River rafting',RAFT],
- [21,'Kirkham Hot Springs',KIRKHAM],
- [25,'Elk at the forest edge',ELKS],
- [29,'Sleigh rides',SLEIGH],
- [33,'Campfire',CAMP],
- [38,'Rainbow Bridge',BRIDGE],
- [43,'Fire lookout',LOOKOUT]
+ [3,'Crouch town center','CROUCH'],
+ [6,'Moose meadow','MOOSE'],
+ [9,'Terrace Lakes golf course','GOLF'],
+ [12,'Starlight Mountain Theatre','STAGE'],
+ [15,'Warm pool','POOL'],
+ [18,'Payette River rafting','RAFT'],
+ [21,'Kirkham Hot Springs','KIRKHAM'],
+ [25,'Elk at the forest edge','ELKS'],
+ [29,'Sleigh rides','SLEIGH'],
+ [33,'Campfire','CAMP'],
+ [38,'Rainbow Bridge','BRIDGE'],
+ [43,'Fire lookout','LOOKOUT']
 ];
 /* Small unnamed things for the other side of the road and the quiet stretches: space, side (1 is the near side), drawing. */
 export const SIDE=Object.fromEntries(LANDMARKS.map(([i],n)=>[i,n%2]));
-export const EXTRAS=[[2,1,BALSAM],[5,1,COTTONTAIL],[8,1,BOULDERS],[11,1,LUPINE],[14,1,CORDS],[17,1,CANOES],[20,1,COTTONTAIL],[23,1,BALSAM],[27,1,BOULDERS],[31.5,0,CANOES],[32,1,CORDS],[34.5,0,LUPINE],[37,1,COTTONTAIL],[41,0,BOULDERS],[43,1,BALSAM],[44,0,CORDS],[48,1,BOULDERS],[50,0,LUPINE]];
+export const EXTRAS=[[2,1,'BALSAM'],[5,1,'COTTONTAIL'],[8,1,'BOULDERS'],[11,1,'LUPINE'],[14,1,'CORDS'],[17,1,'CANOES'],[20,1,'COTTONTAIL'],[23,1,'BALSAM'],[27,1,'BOULDERS'],[31.5,0,'CANOES'],[32,1,'CORDS'],[34.5,0,'LUPINE'],[37,1,'COTTONTAIL'],[41,0,'BOULDERS'],[43,1,'BALSAM'],[44,0,'CORDS'],[48,1,'BOULDERS'],[50,0,'LUPINE']];
 // Where a thing stands when its space is u steps ahead: x, ground y, size. Far side: on the grass inside the bend. Near side: outside the bend, sinking behind the front trees as you pass.
 const FARSIDE=[[-2,-84,254,1.55],[-1,24,249,1.55],[0,122,242,1.5],[1,190,236,1.32],[2,232,226,1.08],[3,250,216,.84],[4,268,211,.62],[5,286,208,.46],[6.300,300,206,.26]],
   NEARSIDE=[[2,236,346,1.2],[2.500,284,328,1.1],[3,322,316,1.05],[3.400,352,300,1],[4,392,240,.8],[5,364,162,.7],[6,300,146,.5],[7,246,142,.4]];
@@ -83,11 +85,12 @@ export const placeName=()=>sign;
 export const tapPlace=i=>{nameOf=i;tapped++;};
 /* Everything beside the road for a view standing at cam. at is the space you rest on, or null while the pin is moving.
    A place's name shows for a moment when you reach or pass it, or when you tap it. */
+let spots;
 export function scenery(cam,at){
   if(at===null)nameOf=null;else if(at!==lastAt){const got=LANDMARKS.filter(([i])=>i<=at&&(lastAt===null?i===at:i>lastAt)).at(-1);nameOf=got&&cam-got[0]<=1.500?got[0]:null;lastAt=at;}
-  const o=[];sign=[];const put=(L,i,art,name)=>{const p=spotPos(L,i-cam);if(!p)return;const[x,y,k]=p;
-    o.push([(name?'l':'x')+i,'spot',`translate(${f1(x)} ${f1(y)}) scale(${k.toFixed(3)})`,`<ellipse cy="1" rx="${name?36:24}" ry="3.500" class="shd"/>${art}${name?'<rect x="-40" y="-56" width="80" height="60" fill="transparent"/>':''}`,name&&'spot:'+i,y]);
-    if(name&&nameOf===i){const w=name.length*6.8+20,cx=Math.max(w/2+8,Math.min(382-w/2,x));sign=[[`n${i}-${tapped}`,'spotn',`translate(${f1(cx)} ${f1(Math.max(116,y-(i===43?66:60)*k-16))})`,`<rect x="${f1(-w/2)}" y="-12" width="${f1(w)}" height="24" rx="12"/><text y="5">${name}</text>`]];}};
-  const all=[...LANDMARKS.map(([i,n,a])=>[i,SIDE[i]?2:0,a,n]),...EXTRAS].sort((a,b)=>b[0]-a[0]);
-  for(const[i,side,art,name]of all)put(side===2?LEFTSIDE:side?NEARSIDE:FARSIDE,i,art,name);
+  // Each thing's drawing is put together once; a frame only works out where it stands.
+  spots??=[...LANDMARKS.map(([i,n,a])=>[i,SIDE[i]?2:0,a,n]),...EXTRAS].sort((a,b)=>b[0]-a[0]).map(([i,side,a,name])=>[i,[FARSIDE,NEARSIDE,LEFTSIDE][side],`<ellipse cy="1" rx="${name?36:24}" ry="3.500" class="shd"/>${art(a)}${name?'<rect x="-40" y="-56" width="80" height="60" fill="transparent"/>':''}`,name]);
+  const o=[];sign=[];for(const[i,L,html,name]of spots){const p=spotPos(L,i-cam);if(!p)continue;const[x,y,k]=p;
+    o.push([(name?'l':'x')+i,'spot',`translate(${f1(x)} ${f1(y)}) scale(${k.toFixed(3)})`,html,name&&'spot:'+i,y]);
+    if(name&&nameOf===i){const w=name.length*6.8+20,cx=Math.max(w/2+8,Math.min(382-w/2,x));sign=[[`n${i}-${tapped}`,'spotn',`translate(${f1(cx)} ${f1(Math.max(116,y-(i===43?66:60)*k-16))})`,`<rect x="${f1(-w/2)}" y="-12" width="${f1(w)}" height="24" rx="12"/><text y="5">${name}</text>`]];}}
   return o.sort((a,b)=>a[5]-b[5]);}

@@ -8,11 +8,11 @@ import {readLook,firstTag} from './badge.js';
 import {newer} from './fresh.js';
 const DAY=864e5,BOTS=['Odo','Pim','Vesna','Bram','Tilly'];
 export function friends(U){ // U: store,esc,btn,ic,sheet,set,cfg(),toast,render,VERSION,S,onGame,onQuit,color
-  const{store,esc,btn,ic,S}=U;const TAB=Math.random().toString(36).slice(2);let room=null,net=null,hidden=0,pill='',sentAt=0,last='';
+  const{store,esc,btn,ic,S}=U;const TAB=Math.random().toString(36).slice(2);let room=null,net=null,beat=0,hidden=0,pill='',sentAt=0,last='';
   const myId=()=>{let i=store.get('id',null);if(!/^[a-z0-9]{12,30}$/.test(i||'')){i=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>(b%36).toString(36)).join('');store.set('id',i);}return i;};
   const saves=()=>{const L=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('whizzes.room.')){const s=store.get(k.slice(8),null);if(s&&Date.now()-s.at<DAY&&/^[A-Z]{4}$/.test(k.slice(13)))L.push({code:k.slice(13),...s});else{localStorage.removeItem(k);localStorage.removeItem('whizzes.tab.'+k.slice(13));i=-1;}}}}catch{}return L.sort((a,b)=>b.at-a.at);};
   const server=()=>{const q=new URLSearchParams(location.search),p=q.get('sig');return p&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?{host:q.has('pub')?'pub.localhost':'127.0.0.1',port:+p,path:'/',secure:false}:{};};
-  function open(){net??=peerNet(server());room=new Room({net,id:myId(),name:U.set.name,look:U.look(),ver:U.VERSION,save:(c,d)=>store.set('room.'+c,d),on:hear,older(){const t=this.code&&store.get('tab.'+this.code,null);return!!t&&t!==TAB;}});return room;}
+  function open(){beat||=setInterval(pulse,250);net??=peerNet(server());room=new Room({net,id:myId(),name:U.set.name,look:U.look(),ver:U.VERSION,save:(c,d)=>store.set('room.'+c,d),on:hear,older(){const t=this.code&&store.get('tab.'+this.code,null);return!!t&&t!==TAB;}});return room;}
   const lost=()=>navigator.onLine===false?'No internet':'Reconnecting';
   const NONET='<p class="lead nonet" role="status">You are offline. Rooms need the internet. Passing one phone, or playing against bots, works without it.</p>';
   // Says so and stops when the phone has no connection at all.
@@ -24,6 +24,8 @@ export function friends(U){ // U: store,esc,btn,ic,sheet,set,cfg(),toast,render,
     if(room.mode==='off'){const m=k==='no'?['Could not join',d||'That room would not let you in.']:MSG[k];quit();if(k==='version')S.sheet={k:'clash',code:last,newer:newer(d,U.VERSION)};else if(m)S.sheet={k:'msg',t:m[0],d:m[1]};U.render();return;}
     if(room.code){store.set('cur',room.code);try{if(location.hash!=='#'+room.code)history.replaceState(null,'','#'+room.code);}catch{}}
     U.onGame(room);}
+  // The room's heartbeat. It stops by itself when there is no room.
+  function pulse(){if(!room){clearInterval(beat);beat=0;return;}room.tick();const p=api.pillNow()+(room&&!room.X?room.status+(performance.now()-(S.joinAt||0)>14000):'');if(p!==pill){pill=p;U.render();}U.nudge(performance.now()-sentAt);}
   function quit(){store.del('cur');try{history.replaceState(null,'',location.pathname+location.search);}catch{}room=null;U.onQuit();}
   // Exactly four letters after the #, whatever a chat app put behind them.
   const codeIn=h=>/^#([A-Za-z]{4})(?![A-Za-z])/.exec(h)?.[1].toUpperCase()||'';
@@ -59,7 +61,7 @@ export function friends(U){ // U: store,esc,btn,ic,sheet,set,cfg(),toast,render,
       if(m.length&&room.cold)return`<div class="netp act"><span>Blame ${esc(list(m.map(nameOf)))}. Not back yet</span>${btn('playon','Play on with bots')}</div>`;
       const w=m.find(i=>U.waitingOn(room.X.g).includes(i));if(w!==undefined&&U.waitingOn(room.X.g).every(i=>m.includes(i)))return`<div class="netp act"><span>${esc(nameOf(w))} is ${room.X.ids[w]?'away':'an open seat'}</span>${btn('seat:'+(room.X.ids[w]?'cover':'bot')+':'+w,'Let a bot play')}</div>`;
       return waitMe?'<div class="netp me" role="status">Everyone is blaming you</div>':'';},
-    boot(){setInterval(()=>{if(!room)return;room.tick();const p=api.pillNow()+(room&&!room.X?room.status+(performance.now()-(S.joinAt||0)>14000):'');if(p!==pill){pill=p;U.render();}U.nudge(performance.now()-sentAt);},250);
+    boot(){
       document.addEventListener('visibilitychange',()=>{if(document.hidden)hidden=Date.now();else if(room)room.wake(Date.now()-hidden);});addEventListener('pageshow',e=>{if(e.persisted)room?.wake();});
       addEventListener('hashchange',()=>{const c=codeIn(location.hash);if(c&&c!==room?.code){room?.leave();api.enter(c);U.render();}});
       const h=codeIn(location.hash),cur=store.get('cur',null);if(h){api.enter(h);return true;}if(cur&&store.get('room.'+cur,null)){api.enter(cur);return true;}return false;},

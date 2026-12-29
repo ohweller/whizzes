@@ -4,7 +4,7 @@ import {TRACK,MAX_POS,SUPPLY,supplyFor,BOOKS,COLOURS,VARIED,EVENTS,TWISTS,TUBES,
 import {decide,LEVELS,DEFAULT} from './bots.js';
 import {friends} from './friends.js';
 import {DEFS} from './icons.js';
-import {land,front,cabinArt,CARDART,homeArt,overArt,bagTop,scenery,placeName,tapPlace} from './scene.js';
+import {land,front,cabinArt,CARDART,homeArt,overArt,bagTop,scenery,placeName,tapPlace,warm} from './scene.js';
 import {fx} from './fx.js';
 import {fxSync,fxDraw,stillFx,quickFx,quietNote} from './fxfacts.js';
 import {HOWTO,RULES,fill} from './rules.js';
@@ -13,7 +13,7 @@ import {COLORS,cleanTag,makeLook,wear} from './badge.js';
 import {cleanName} from './room.js';
 import {fresh} from './fresh.js';
 import {passUI} from './pass.js';
-export const VERSION='0.9.16';
+export const VERSION='0.9.17';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna','Bram'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -69,7 +69,7 @@ const pin=(id,x,y,col,t,r,k,me)=>['p'+id,`pin ${me?'you':''}`,at3(x,y,k),`<path 
 // One smooth ribbon that narrows with distance, built once per frame for both its edge and its surface.
 const ribbon=(a,b,ws)=>{const n=Math.max(1,Math.ceil((b-a)*3)),P=Array.from({length:n+1},(_,i)=>slot(a+(b-a)*i/n)),N=P.map((_,i)=>{const p=P[Math.max(0,i-1)],q=P[Math.min(n,i+1)],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(p[1]-q[1])/l,(q[0]-p[0])/l];});
   return ws.map(([w,v])=>{const side=k=>P.map((p,i)=>`${(p[0]+k*N[i][0]*w*p[2]/2).toFixed(1)} ${(p[1]+k*N[i][1]*w*p[2]/2).toFixed(1)}`);return`<path d="M${side(1).join('L')}L${side(-1).reverse().join('L')}z" style="fill:var(${v})"/>`;}).join('');};
-let cam=null,camTo=null,hop=0,raf=0;
+let cam=null,camTo=null,hop=0,raf=0,way=[];
 // A stone shows its space number. Far stones are too small to read, so they show only a ruby.
 function stone(i,u,x,y,k,ruby){const near=k>.66;return['s'+i,`stone ${Math.abs(u-1)<.5?'now':u<0?'past':ruby?'ruby':''}`,at3(x,y,k),`<ellipse cy="3" rx="25" ry="16.500" class="ss"/><ellipse rx="25" ry="16.500" class="sf"/>${near?`<text y="7" ${ruby?`x="${i>9?-8:-7}"`:''}>${i}</text>`:''}${ruby?`<use href="#s-ruby" x="${near?(i>9?4:2):-8}" y="${near?-7:-9}" width="${near?15:16}" height="${near?15:16}"/>`:''}`];}
 // Moose tracks between the stones, stepping left and right along the road.
@@ -77,7 +77,8 @@ const HOOF='M-1 -6C-5 -5 -6 1 -4.500 5C-3 7 -1 6 -.8 4zM1 -6C5 -5 6 1 4.500 5C3 
 function track(i,u){const[x,y,k]=slot(u),b=slot(u+.05),a=slot(u-.05),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,t=Math.atan2(dy,dx)*180/Math.PI+90,side=i%2?1:-1;
   return['h'+i,'hoof',`translate(${(x-dy/l*side*8*k).toFixed(1)} ${(y+dx/l*side*8*k).toFixed(1)}) scale(${(k*1.05).toFixed(2)} ${(k*.8).toFixed(2)}) rotate(${t.toFixed(0)})`,`<path d="${HOOF}"/>`];}
 function roadList(){const g=S.g;if(!g)return[];const m=me(),home=E.base(m),hide=E.potsHidden(g)&&g.players.some(p=>p.st==='draw'),end=54-cam,top=Math.min(end,14.9),at=Math.round(cam);
-  const o=[['way','','',ribbon(-1.9,top,[[60,'--edge'],[55,'--road']])]];const cs=slot(Math.min(end,14.9)),ck=Math.max(.6,Math.min(1.7,cs[2]*1.75));
+  if(top!==way[0])way=[top,ribbon(-1.9,top,[[60,'--edge'],[55,'--road']])]; // the same until the end of the road comes into view
+  const o=[['way','','',way[1]]];const cs=slot(Math.min(end,14.9)),ck=Math.max(.6,Math.min(1.7,cs[2]*1.75));
   // Over the last few spaces the cabin grows until its fireplace, and the pot in it, fill the view.
   const w=(t=>t*t*(3-2*t))(Math.max(0,Math.min(1,(cam-47.5)/4))),mix=(p,q)=>p+(q-p)*w;o.push(['cabin','',at3(mix(cs[0],214),mix(cs[1]+2-ck*3,258),mix(ck,2.55)),cabinArt(m.bowl||[],camTo===TOP)],...scenery(cam,camTo===cam?at:null));
   for(let i=Math.min(52,Math.floor(cam+14));i>=Math.max(0,Math.ceil(cam-1.6));i--){const u=i-cam,[x,y,k]=slot(u),T=TRACK[i];
@@ -97,10 +98,12 @@ function map(){return`<svg class="hill" viewBox="0 36 390 294" preserveAspectRat
 // The scenery never changes, so it is put in once and left alone. The road is redrawn only when something on it moved.
 const STILL={land:land('sky'),front};
 function drawRoad(){const r=$('#road');if(!r)return;
-  const L=roadList(),old=new Map([...r.children].map(e=>[e.k,e])),set=(e,n,v)=>{if(e[n]!==v){e[n]=v;e.setAttribute(n==='tf'?'transform':'class',v);}};let at=r.firstElementChild;
-  for(const[k,c,t,h,tap]of L){let e=old.get(k);if(e)old.delete(k);else{e=document.createElementNS('http://www.w3.org/2000/svg','g');e.k=k;if(tap)e.dataset.a=tap;}
-    if(e.h!==h){e.h=h;e.innerHTML=h;}set(e,'tf',t);set(e,'cl',c);if(e===at)at=at.nextElementSibling;else r.insertBefore(e,at);}
-  for(const e of old.values())e.remove();}
+  const L=roadList(),keys=new Set(L.map(x=>x[0])),old=new Map(),set=(e,n,v)=>{if(e[n]!==v){e[n]=v;e.setAttribute(n==='tf'?'transform':'class',v);}};
+  // What has gone goes first, and one thing out of place is moved alone: putting an element back in costs a new layout and restarts its movement.
+  for(const e of[...r.children])if(keys.has(e.k))old.set(e.k,e);else e.remove();
+  let at=r.firstElementChild;
+  for(const[k,c,t,h,tap]of L){let e=old.get(k);if(!e){e=document.createElementNS('http://www.w3.org/2000/svg','g');e.k=k;if(tap)e.dataset.a=tap;}
+    if(e.h!==h){e.h=h;e.innerHTML=h;}set(e,'tf',t);set(e,'cl',c);if(at&&e===at.nextElementSibling)at=e;if(e===at)at=at.nextElementSibling;else r.insertBefore(e,at);}}
 const dress=()=>{for(const e of document.querySelectorAll('[data-still]:empty'))if(STILL[e.dataset.still])e.innerHTML=STILL[e.dataset.still];drawRoad();};
 const trip=()=>{const q=E.score(me());return`<button class="trip" data-a="track" aria-label="See what is ahead. You are at space ${q} of 53"><span class="tsp">${q===53?'Big pot':`Space ${q}`}${TRACK[q].ruby?ic('ruby'):''}</span><i class="bar2"><b style="width:${q/53*100}%"></b></i></button>`;};
 /* draw screen */
@@ -288,8 +291,10 @@ function blameLine(m){startClock();const g=S.g,L=E.waitingOn(g).filter(i=>i!==mi
 function waitView(doing){const g=S.g;startClock();
   const w=E.waitingOn(g).filter(i=>i!==mi()),late=g.players.filter(p=>w.includes(p.id)),done=g.players.filter(p=>!w.includes(p.id)),row=(p,x)=>`<li class="${x?'late':''}">${dot(p)}<b>${p.id===mi()?'You':esc(p.name)}</b><span>${x?esc(S.net&&F.label(p.id)||doing):'Done'}</span></li>`;
   return`<div class="page waitp"><h1 class="disp">${late.length===1?`Blame ${esc(late[0].name)}`:late.length?'Who is holding us up?':'Nearly there'}</h1>${late.length===1&&doing==='Still shopping'?`<p class="lead"><span>${esc(late[0].name)}</span> <span class="wx">${excuse()}</span></p>`:''}<div class="wclock" aria-hidden="true">${clock(waitSecs())}</div><ol>${late.map(p=>row(p,1)).join('')}${done.map(p=>row(p,0)).join('')}</ol></div>`;}
-setInterval(()=>{if(!DT.auto&&S.net&&Date.now()-DT.t>9000&&document.querySelector('.cube.idle')&&!document.querySelector('button.dbox')){DT.auto=true;render();}},1000);
-setInterval(()=>{const c=document.querySelector('.wclock');if(!c||!S.g)return;c.textContent=clock(waitSecs());const x=document.querySelector('.wx');if(x)x.textContent=excuse();},1000);
+// One clock, once a second, and only while something on screen needs it: a wait to count, or someone else's die to roll.
+let ticking=0;
+function tick(){if(ticking||!$('.wclock,.cube.idle'))return;ticking=setTimeout(()=>{ticking=0;const c=$('.wclock'),x=$('.wx');if(c&&S.g){c.textContent=clock(waitSecs());if(x)x.textContent=excuse();}
+  if(!DT.auto&&S.net&&Date.now()-DT.t>9000&&$('.cube.idle')&&!$('button.dbox')){DT.auto=true;render();}tick();},1000);}
 function shopView(){const g=PS.stock(S.g),m=me(),spent=S.cart.reduce((a,c)=>a+E.price(g,c),0),n=E.maxBuy(g);
   if(m.cart||(S.net&&F.pendIs('buy')))return waitView('Still shopping');
   const left=m.coins-spent;return`<div class="page stall"><header class="top"><h1 class="disp">Chip stall</h1><div class="purse">${coin(left)}${gem(m.rubies)}</div></header>${planHTML(4)}
@@ -357,7 +362,7 @@ let was='',lastScreen='',lastView='',viewAt=0,opener='';
 function render(){wearLook(set);if(S.screen==='game')PS.sync();const v={pass:PS.setView,friends:F.joinView,room:F.lobbyView,home:homeView,setup:setupView,tips:C.view,how:howView,rules:rulesView,game:gameView}[S.screen]();const h=S.screen==='game'?v:v+sheets();if(h===was){dress();N.look();return;}was=h;const t=document.createElement('div');t.id='app';t.innerHTML=h;const key=S.screen+(S.screen==='game'?S.g.phase+PS.key():''),sh=t.querySelector('.sheet')?.dataset.k||'',view=key+'|'+sh,had=lastView.split('|')[1];
   if(sh)for(const e of t.children)if(!e.matches('.veil,.sheet'))e.inert=true;
   if(view!==lastView&&sh&&!had)opener=document.activeElement?.closest?.('[data-a]')?.dataset.a||opener;
-  patch($('#app'),t);dress();was=h;if(key!==lastScreen){lastScreen=key;scrollTo(0,0);}
+  document.body.classList.toggle('counting',!!t.querySelector('.srow,.stot'));patch($('#app'),t);dress();tick();was=h;if(key!==lastScreen){lastScreen=key;scrollTo(0,0);}
   if(view!==lastView){const first=!lastView;lastView=view;viewAt=performance.now();const f=x=>x?.focus({preventScroll:true});
     if(sh)f($('.sheet'));else if(!first&&(document.activeElement===document.body||!document.activeElement))f(opener&&document.querySelector(`[data-a="${CSS.escape(opener)}"]`)||$('[data-a=draw]'));}
   fxSync(S,set,S.g&&me(),S.g&&resNeed(),PS.on()?PS.P.k==='mine'?mi():'t':undefined);N.look();}
@@ -452,5 +457,6 @@ export function boot(){document.body.insertAdjacentHTML('afterbegin',DEFS+'<div 
   const ps=PS.saved(),pt=ps&&(ps.g.phase!=='over'||ps.res<ps.g.round)&&store.get('pass',{}).t;
   if(pt&&!(s&&s.g.phase!=='over'&&s.t>pt)){if(!stay)ACT.presume();}
   else if(s&&s.g.phase!=='over'&&!stay)ACT.resume();
+  setTimeout(warm,1500);
   try{render();loop();}catch(e){clearTimeout(timer);store.del(S.pass?'pass':'save');Object.assign(S,{screen:'home',g:null,pass:null,sheet:null});render();}
   if(raw&&!S.g&&!saved()&&!(Date.now()-raw.t>=864e5))toast(raw.g?.v>1?'Your saved game needs a newer version. Please refresh.':'Your saved game was damaged and could not be opened.');}

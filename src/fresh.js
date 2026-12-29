@@ -34,4 +34,4 @@ export function fresh(U){ // U: atHome() may refresh by itself, may() may offer 
       if(new URLSearchParams(location.search).has('v'))try{history.replaceState(null,'',location.pathname+search()+location.hash);}catch{}
       try{for(const[rel,href]of[['manifest','manifest.webmanifest'],['icon','icon-192.png']])document.head.append(Object.assign(document.createElement('link'),{rel,href}));navigator.serviceWorker?.register('sw.js',{updateViaCache:'none'}).catch(()=>{});}catch{}
       document.addEventListener('visibilitychange',()=>{if(!document.hidden){check();look();}});addEventListener('pageshow',e=>{if(e.persisted)check();});
-      setInterval(()=>{if(!document.hidden)check();},EVERY);check();}};}
+      setInterval(()=>{if(!document.hidden)check();},EVERY);requestAnimationFrame(()=>setTimeout(()=>check()));}};} // the first look waits until the page has been drawn
