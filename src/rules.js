@@ -111,6 +111,17 @@ export const RULES=[
     'The big pot is on unless you turn it off. The rest are off unless you pick them.',
     ...Object.values(EXTRAS).map(t=>`${t.t}: ${t.d}`),
     'Locoweed: one more color to buy, from round 1. How far it moves you changes. Tap it to see how.']},
+  {id:'springs',title:'Hot Springs and neighbors',lines:[
+    'An expansion you can switch on in the game setup. It is off unless you turn it on.',
+    'At the start you see 2 neighbors and pick 1. Everyone picks at the same time, and everyone can see your pick.',
+    'Your neighbor helps you all game. With 5 players, two people can end up with the same help.',
+    'After each round your pot climbs 1 step on the trail for 3 or more pumpkins, and 1 step for a chip of 4 or higher.',
+    'It also climbs 1 step for 3 chips of one color that is not white, and 1 step for whites at 7 or more. So a fizzle always climbs.',
+    'The trail has 12 spots. You get the prize on every spot you reach or pass, and you never slide back. At the top, there is nothing more to win.',
+    'In the last round, a trail prize that is a chip or a start move is 1 point instead.',
+    'Neighbors and the trail pay out after the event card and before the points from your pot.',
+    'Each game has 3 helpers, the same ones for everyone. A helper costs rubies and works once for each player.',
+    'A helper\'s button shows up when it can work: before your first draw, while you draw, at the stall, or when you spend rubies.']},
   {id:'players',title:'2 to 5 players',lines:[
     '2 to 5 can play. Bots count as players.',
     '2 players: match your rival on black chips, with at least 1, and your start moves up 1. Have more and you also get a ruby.',

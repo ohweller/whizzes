@@ -107,3 +107,9 @@ test('stampede, raccoon and bets in every round, with 2 and 5 people, refreshes,
     if(T.W.rand()<.01){const d=T.D[Math.floor(T.W.rand()*T.D.length)];if(d.room?.X)T.refresh(d);}
     if(five&&!left&&h.X?.g.round===2){left=1;T.D[4].room.leave();T.D[4].kill();}});
   A.ok(ok,'stuck: '+T.where());settle(T);T.agree();A.ok(ev.every(e=>seen.has(e)));}});
+
+/* Hot Springs and neighbors in a room */
+const HOT={...CFG,springs:true};
+test('hot springs: phones agree, through lost messages and refreshes',()=>{for(let s=1;s<=N*4;s++){const T=table(1500+s,2+s%3,{loss:.1,dup:.1,min:10,max:700},HOT);T.W.run(15000);start(T);for(let k=0;k<4;k++){T.W.run(7000,250,T.play);T.refresh(T.D[1]);T.W.run(5000);}A.ok(T.D[0].room.X.g.cfg.springs);done(T);}});
+test('hot springs: the host leaves while a neighbor is being picked, and a bot answers for them',()=>{const T=table(1601,3,{},HOT);start(T);const g=()=>T.hosts()[0].room.X.g;A.ok(g().players.every(p=>p.asks[0].k==='near'));T.D[0].room.leave();T.W.run(20000,250,()=>{});const h=T.hosts()[0];A.ok(h&&h!==T.D[0]);A.ok(g().players[0].power,'the bot picked');A.equal(g().players[1].power,null);A.ok(T.finish());});
+test('hot springs: a bot takes over with a peek open, and the seat comes back',()=>{const T=table(1602,2,{},HOT);start(T);T.W.run(4000,250,T.play);const h=T.D[0].room;for(const p of h.X.g.players)p.power??='peek';h.X.g.players.forEach(p=>{p.asks=p.asks.filter(q=>q.k!=='near');});h.X.g.players[1].seen=0;h.castX();T.W.run(3000);T.D[1].room.leave();T.W.run(30000,250,()=>{const r=T.D[0].room,g=r.X.g;if(E.waitingOn(g).includes(0)){const a=decide(g,0,T.W.rand);if(a)r.do(a);}});A.ok(h.X.g.round>1||h.X.g.phase!=='draw','the bot plays on');A.ok(soundGame(h.X.g));});

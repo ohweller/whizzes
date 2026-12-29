@@ -54,7 +54,7 @@ def click(p,sel):p.click(sel,timeout=1500)
 def act(p,s,c):
     p.wait_for_timeout(310) # a second tap within 0.3 s is ignored on purpose
     if s['sheet']:
-        for q in('.sheet [data-a=stopyes]','.sheet [data-a=drawyes]','.sheet [data-a=buyyes]','.sheet [data-a=close]'):
+        for q in('.sheet [data-a^=hiredo]','.sheet [data-a=stopyes]','.sheet [data-a=drawyes]','.sheet [data-a=buyyes]','.sheet [data-a=close]'):
             if p.query_selector(q):return click(p,q)
     k=s['k']
     if k=='cover':return click(p,'[data-a=imme]')
@@ -66,7 +66,11 @@ def act(p,s,c):
     if k=='tbl':
         L=p.evaluate("()=>__whizz.S().g.players.filter(p=>!p.bot&&p.st==='draw'&&!p.ready&&!p.asks.length).map(p=>[p.id,__whizz.E.fizzleChance(__whizz.S().g,p)])")
         if not L:return p.wait_for_timeout(100)
-        i,f=L[-1];c['beats']+=1;return click(p,f'[data-a="{"tstop" if f>.3 or not p.query_selector(chr(46)+"tbl [data-a=\"tdraw:"+str(i)+"\"]:not([disabled])") else "tdraw"}:{i}"]')
+        i,f=L[-1];c['beats']+=1;h=p.query_selector(f'[data-a="hspeek:{i}"]') or p.query_selector(f'.tmore [data-a^="hire:"][data-a$=":{i}"]')
+        if h:c['asks']['hs']=c['asks'].get('hs',0)+1;return h.click(timeout=1500)
+        return click(p,f'[data-a="{"tstop" if f>.3 or not p.query_selector(chr(46)+"tbl [data-a=\"tdraw:"+str(i)+"\"]:not([disabled])") else "tdraw"}:{i}"]')
+    h=p.query_selector('[data-a=hspeek]') or p.query_selector('.hbtn[data-a^="hire:"]') or p.query_selector('button.hrow[data-a^="hire:"]') or p.query_selector('[data-a=hsscrap]')
+    if h:c['asks']['hs']=c['asks'].get('hs',0)+1;return h.click(timeout=1500)
     if s['what']=='draw':
         f=p.evaluate("()=>{const g=__whizz.S().g,m=g.players[__whizz.PS.P.i];return m.bag.length?__whizz.E.fizzleChance(g,m):1}");return click(p,'[data-a=stop]' if f>(.3 if s['i']%2 else .45) else '[data-a=draw]')
     if s['what']=='shop':
@@ -126,7 +130,11 @@ def offline(b): # installed by one visit, then no server and no network at all
     srv=http.server.ThreadingHTTPServer(('127.0.0.1',9020),functools.partial(F.H,directory=D));threading.Thread(target=srv.serve_forever,daemon=True).start()
     p=new(b,'http://127.0.0.1:9020/');p.wait_for_function("navigator.serviceWorker.controller");p.wait_for_function("caches.open('whizzes-1').then(c=>c.keys()).then(k=>k.length===6)");srv.shutdown();srv.server_close();p.context.set_offline(True);errs.clear()
     p.reload();tap(p,'friends');shot(p,'offline-friends');setup(p,['Hailey','Sam','Jo'],cfg=dict(rounds=5));tap(p,'pstart');c=go(p,[],reload=True);errs[:]=[e for e in errs if 'ERR_INTERNET' not in e and 'Failed to load' not in e];check(p,[],c,'offline');p.context.close();shutil.rmtree(D)
-ALL=dict(names=names,lock=lock,two=two,three=three,five=five,bot=bot,sets=sets,together=together,cards=cards,offline=offline)
+def springs(b): # the trail, the neighbors and the helpers, with rubies to spend
+    base=dict(rounds=5,events=True,tubes=True,exp=True,springs=True)
+    full(b,'hot',['Hailey','Sam','Jo'],bots=1,cfg=base,shots='hot',reload=True,sizes=True)
+    full(b,'hotstep',['Hailey','Sam'],cfg=dict(base,tubes=False,twists=dict(together=True,rich=True)),shots='hotstep',reload=True,sizes=True)
+ALL=dict(springs=springs,names=names,lock=lock,two=two,three=three,five=five,bot=bot,sets=sets,together=together,cards=cards,offline=offline)
 if __name__=='__main__':
     try:
         with sync_playwright() as pw:

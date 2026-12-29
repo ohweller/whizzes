@@ -1,5 +1,6 @@
 // Pure rules engine. State is plain JSON; act() mutates and returns {ok} or {ok:false,err}.
 import {TRACK,LAST,MAX_POS,TAILS,TUBES,DIE,supplyFor,START_BAG,BUYABLE,UNLOCK,BOOKS,EVENTS} from './data.js';
+import {TRAIL,TOP_SPOT,NUM,POWER_KEYS,HELPERS,HELPER_KEYS} from './springs.js';
 export const colour=c=>c[0], val=c=>+c[1];
 // Counter-based random: each stream (one per player's bag, one for the table) is independent of timing,
 // so message order can never change a draw, and a refresh can never re-roll one.
@@ -18,15 +19,71 @@ export const isFinal=g=>g.round===g.cfg.rounds;
 export const lockstep=g=>isFinal(g)||has(g,'stampede')||!!g.cfg.twists.together;
 export const potsHidden=g=>g.phase==='draw'&&(has(g,'fog')||!!g.cfg.twists.hidden);
 export function newGame(o){
-  const g={v:1,gid:o.gid||Math.random().toString(36).slice(2,10),seed:(o.seed??Math.floor(Math.random()*2**32))>>>0,cfg:{rounds:o.rounds??9,books:{g:1,b:1,r:1,y:1,p:1,...o.books},tubes:!!o.tubes,big:!!o.big,overflow:!!o.overflow,coach:!!o.coach,events:o.events!==false,twists:{...o.twists}},
+  const g={v:1,gid:o.gid||Math.random().toString(36).slice(2,10),seed:(o.seed??Math.floor(Math.random()*2**32))>>>0,cfg:{rounds:o.rounds??9,books:{g:1,b:1,r:1,y:1,p:1,...o.books},tubes:!!o.tubes,big:!!o.big,overflow:!!o.overflow,coach:!!o.coach,events:o.events!==false,twists:{...o.twists},...(o.springs&&{springs:true})},
     round:0,phase:'',step:0,event:null,deck:[],supply:supplyFor(o.players.length,o),players:[],rc:[],first:0,n:0,askN:0,hist:[]};
   g.rc=Array(o.players.length+1).fill(0);const T=o.players.length;
   g.players=o.players.map((p,i)=>({id:i,name:p.name,bot:p.bot||null,bag:[...START_BAG],pot:[],aside:[],hold:[],bowl:[],next:[],pts:0,rubies:g.cfg.twists.rich?3:1,flask:true,start:0,tube:0,head:0,rats:0,pos:0,st:'idle',asks:[],rep:[],n:0,tally:{fizz:0,safe7:0,best:0,flask:0,die:0,draws:0,white:0,shakes:0,rubies:0}}));
   for(const p of g.players)for(const c of p.bag)g.supply[c]--;
-  const d=Object.keys(EVENTS);for(let i=d.length-1;i>0;i--){const j=rnd(g,T,i+1);[d[i],d[j]]=[d[j],d[i]];}g.deck=d;
+  const d=Object.keys(EVENTS);for(let i=d.length-1;i>0;i--){const j=rnd(g,T,i+1);[d[i],d[j]]=[d[j],d[i]];}g.deck=d;if(g.cfg.springs)openSprings(g);
   startRound(g);return g;
 }
 const table=g=>g.players.length;
+/* ---- Hot Springs and neighbors: nothing here runs, and no field is added, unless cfg.springs is on ---- */
+function shuffled(g,a){const d=[...a],T=table(g);for(let i=d.length-1;i>0;i--){const j=rnd(g,T,i+1);[d[i],d[j]]=[d[j],d[i]];}return d;}
+// Two neighbors each to pick from, never the same two. With 5 players the 8 run out, so a second set fills in.
+function openSprings(g){let d=[];g.helpers=shuffled(g,HELPER_KEYS).slice(0,3);
+  for(const p of g.players){const two=[];while(two.length<2){if(!d.length)d=shuffled(g,POWER_KEYS);two.push(d.splice(d.findIndex(k=>!two.includes(k)),1)[0]);}Object.assign(p,{power:null,deal:two,trail:0,scraps:0,used:[]});}}
+export const hasPower=(p,k)=>p.power===k;
+const inPot=p=>[...p.pot.map(x=>x.c),...(p.bowl||[])];
+// Which of the four climbs this pot has made.
+export function climbs(p){const L=inPot(p),n={};for(const c of L)n[c[0]]=(n[c[0]]||0)+1;
+  return[(n.o||0)>=NUM.climbPumpkins&&'pumpkins',L.some(c=>val(c)>=4)&&'big',Object.keys(n).some(k=>k!=='w'&&n[k]>=3)&&'trio',(p.boom||whiteSum(p)>=NUM.climbWhites)&&'whites'].filter(Boolean);}
+// Up the trail, taking every prize on the way. In the last round a chip or a start move is worth 1 point instead. over: steps past the top score a point each.
+// A saved game, or one from another phone, is checked with this before it is used.
+export function soundSprings(g){const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;return Array.isArray(g.helpers)&&g.helpers.length<=3&&g.helpers.every(k=>HELPER_KEYS.includes(k))
+  &&g.players.every(p=>(p.power===null&&p.asks.some(q=>q.k==='near')||POWER_KEYS.includes(p.power))&&int(p.trail,0,TOP_SPOT)&&int(p.scraps,0,NUM.scrapMax)&&Array.isArray(p.used)&&p.used.every(k=>HELPER_KEYS.includes(k))&&[p.head,p.tow,p.hot,p.edge].every(v=>int(v,0,200))&&int(p.seen,0,Math.min(NUM.library,p.bag.length))&&Array.isArray(p.steps)&&p.asks.every(q=>q.k!=='near'||Array.isArray(q.opts)&&q.opts.every(k=>POWER_KEYS.includes(k))));}
+function climb(g,p,n,more,over){const e={k:'trail',from:p.trail,to:Math.min(TOP_SPOT,p.trail+n),pts:0,ruby:0,start:0,...more};if(over)e.pts=p.trail+n-e.to;if(e.to===e.from&&!e.pts)return;
+  while(p.trail<e.to){const z=TRAIL[++p.trail];e.pts+=z.pts||0;e.ruby+=z.ruby||0;if(isFinal(g)&&(z.chip||z.start))e.pts++;else{e.start+=z.start||0;if(z.chip&&gain(g,p,z.chip))e.chip=z.chip;}}
+  p.pts+=e.pts;p.rubies+=e.ruby;p.rep.push(e);moveStart(g,p,e.start);}
+function payNeighbor(g,p){const pay=o=>{p.pts+=o.pts||0;p.rubies+=o.ruby||0;p.rep.push({k:'near',pow:p.power,...o});};
+  if(hasPower(p,'tidy6')&&!p.boom&&inPot(p).length>=NUM.tidyChips&&whiteSum(p)<=NUM.tidyWhites)pay({pts:NUM.tidyPts});
+  if(p.edge)pay({pts:p.edge*NUM.edgePts});
+  if(hasPower(p,'climber')&&Math.min(p.steps.length,TOP_SPOT-p.trail)>=NUM.climbSteps)pay({ruby:NUM.climbRuby,pts:NUM.climbPts});}
+// What a basket costs. Twins: the second chip of a color is cheaper.
+export const cartCost=(g,p,cart,shop=true)=>sum(cart.map(c=>price(g,c)))-(shop&&hasPower(p,'twins')&&new Set(cart.map(c=>c[0])).size<cart.length?NUM.twinsOff:0);
+// Will this basket leave enough coins for the thrifty neighbor?
+export const thriftPays=(g,p,cart=p.cart)=>hasPower(p,'thrift')&&p.mode!=='points'&&!isFinal(g)&&!!cart&&p.coins-cartCost(g,p,cart)>=NUM.thriftCoins;
+const drawing=(g,p)=>g.phase==='draw'&&p.st==='draw'&&!p.ready,spending=(g,p)=>g.phase==='gems'&&!p.rdone||g.phase==='shop'&&!!p.cart;
+const ownsWhite1=p=>p.bag.includes('w1')||inPot(p).includes('w1');
+// Can this neighbor do something for the player right now?
+export const nearNow=(g,p)=>!p.asks.length&&(hasPower(p,'peek')?drawing(g,p)&&!p.peeked&&p.bag.length>0&&!p.seen:hasPower(p,'scrap')?spending(g,p)&&p.scraps<NUM.scrapMax&&!isFinal(g)&&p.rubies>=NUM.scrapCost&&ownsWhite1(p):false);
+// Chips the trading post takes: anything with a price.
+export const tradeable=(g,p)=>[...new Set([...p.bag,...p.pot.filter(x=>!x.nx).map(x=>x.c)])].filter(c=>c[0]!=='w'&&rule(g,c[0]).price[val(c)]!==undefined).sort();
+// Is this helper in the game, unused, affordable, and any use at this very moment?
+export function helpNow(g,p,k){if(!g.helpers?.includes(k)||p.used.includes(k)||p.rubies<HELPERS[k].cost||p.asks.length)return false;const w=HELPERS[k].when;
+  if(w==='first'||w==='draw'){if(!drawing(g,p)||w==='first'&&p.begun)return false;return k==='lift'?p.pos<MAX_POS:k==='fire'?true:p.bag.length>0&&!p.seen;}
+  if(w==='shop')return g.phase==='shop'&&!p.cart&&tradeable(g,p).length>0;
+  if(!spending(g,p))return false;
+  return k==='tow'?p.boom&&!isFinal(g):k==='photo'?!!lastPlaced(p):true;}
+// Anything left to do on the page where rubies are spent?
+export const canSpend=(g,p)=>gemMoves(g,p).length>0||!!g.cfg.springs&&(nearNow(g,p)||g.helpers.some(k=>helpNow(g,p,k)));
+function takeAway(g,p,c){let i=p.bag.indexOf(c);if(i>=0){p.bag.splice(i,1);p.seen=0;}else{i=p.pot.findIndex(x=>x.c===c&&!x.nx);if(i<0)i=p.pot.findIndex(x=>x.c===c);if(i>=0)p.pot.splice(i,1);else p.bowl.splice(p.bowl.indexOf(c),1);}g.supply[c]++;}
+function askNeighbor(g,p){if(!nearNow(g,p))return no('Not now');
+  if(p.power==='peek'){p.seen=1;p.peeked=true;}else{p.rubies-=NUM.scrapCost;takeAway(g,p,'w1');p.scraps++;p.rep.push({k:'near',pow:'scrap',late:1});}
+  g.n++;return{ok:true};}
+function hire(g,p,a){const k=a.k;if(typeof k!=='string'||!Object.hasOwn(HELPERS,k)||!helpNow(g,p,k))return no('Not now');
+  if(k==='mail'&&!p.bag.includes(a.c)||k==='trade'&&!tradeable(g,p).includes(a.c))return no('Pick a chip');
+  p.rubies-=HELPERS[k].cost;p.used.push(k);const note=o=>p.rep.push({k:'help',h:k,...(HELPERS[k].when==='end'&&{late:1}),...o});
+  if(k==='lift'){p.head+=NUM.lift;p.pos=Math.min(MAX_POS,p.pos+NUM.lift);note();}
+  if(k==='fire'){p.hot=NUM.fire;note();}
+  if(k==='library'){p.seen=Math.min(NUM.library,p.bag.length);note();}
+  if(k==='mail'){p.bag.splice(p.bag.indexOf(a.c),1);p.begun=true;p.lastDrawn=a.c;p.drawN=(p.drawN||0)+1;note({chip:a.c});handle(g,p,a.c,0);}
+  if(k==='tow'){p.tow=NUM.tow;note();}
+  if(k==='band'){note();rollDie(g,p,'h');}
+  if(k==='photo'){const v=val(lastPlaced(p));p.pts+=v;note({pts:v});}
+  if(k==='trade'){p.coins+=price(g,a.c);takeAway(g,p,a.c);note({chip:a.c});}
+  if(k==='guide'){note();climb(g,p,NUM.guide,{late:1},true);}
+  g.n++;flow(g);return{ok:true};}
 function give(g,p,c){if(!g.supply[c])return false;g.supply[c]--;
   if(c==='k1'&&book(g,'k')===5){const q=g.players[(p.id+1)%table(g)];q.bag.push(c);q.rep.push({k:'gift',chip:c,from:p.id});moveStart(g,p,1);}else p.bag.push(c);
   return true;}
@@ -40,7 +97,8 @@ export function tailsBetween(a,b){let n=0;for(let t=a;t<b;t++)if(TAILS.has(t%50)
 function startRound(g){
   g.round++;g.phase='event';g.step=0;g.event=null;
   if(g.round>1)g.first=(g.first+1)%table(g);
-  for(const p of g.players){Object.assign(p,{pot:[],hold:[],bowl:[],st:'draw',boom:false,saved:false,shield:0,dbl:false,fresh:false,ready:null,rep:[],asks:[],head:0,rats:0,coins:0,mode:null,cart:null,rdone:false,placed:0,got:0,short:null,stash:null,bet:null});}
+  for(const p of g.players){Object.assign(p,{pot:[],hold:[],bowl:[],st:'draw',boom:false,saved:false,shield:0,dbl:false,fresh:false,ready:null,rep:[],asks:[],head:0,rats:0,coins:0,mode:null,cart:null,rdone:false,placed:0,got:0,short:null,stash:null,bet:null});if(g.cfg.springs)Object.assign(p,{head:p.tow||0,tow:0,begun:false,seen:0,peeked:false,hot:0,edge:0,steps:[]});}
+  if(g.round===1&&g.cfg.springs)for(const p of g.players)ask(g,p,{k:'near',opts:p.deal});
   if(g.round===6)for(const p of g.players)give(g,p,'w1');
   if(g.cfg.events){g.event=g.deck.pop();if(!g.deck.length)g.deck=Object.keys(EVENTS);eventNow(g);}
   flow(g);
@@ -60,7 +118,7 @@ function eventNow(g){
 }
 export const base=p=>Math.min(MAX_POS,p.start+p.rats+p.head);
 export const score=p=>Math.min(LAST,p.pos+1);
-export const limit=(g,p)=>7+(has(g,'calm')?1:0)+(book(g,'y')===3?((n=>n>=3?2:n>=1?1:0)(p.pot.filter(isK('y')).length)):0);
+export const limit=(g,p)=>7+(has(g,'calm')?1:0)+(p.hot||0)+(book(g,'y')===3?((n=>n>=3?2:n>=1?1:0)(p.pot.filter(isK('y')).length)):0);
 // Every white drawn, in order. Whites in the bowl still count.
 const whites=p=>[...p.pot.map(x=>x.c),...(p.bowl||[])].filter(c=>c[0]==='w').map(val);
 export const whiteSum=p=>sum(whites(p));
@@ -96,11 +154,12 @@ export const wouldFizzle=(g,p,c)=>!p.boom&&c[0]==='w'&&val(c)>whiteRoom(g,p);
 export function fizzleChance(g,p){if(!p.bag.length)return 0;const room=whiteRoom(g,p);let n=0;for(const c of p.bag)if(c[0]==='w'&&val(c)>room)n++;return n/p.bag.length;}
 // The bag is shuffled once when drawing opens and the order is saved in the state; the next chip is the last one.
 // A chip that goes back mid-round slots in at a random depth, like dropping it into a real bag.
-function shuffleBag(g,p){p.bag.sort();for(let i=p.bag.length-1;i>0;i--){const j=rnd(g,p.id,i+1);[p.bag[i],p.bag[j]]=[p.bag[j],p.bag[i]];}}
-function putBack(g,p,c){p.bag.splice(rnd(g,p.id,p.bag.length+1),0,c);}
-const takeNext=(g,p)=>p.bag.pop();
+function shuffleBag(g,p){if(p.seen)p.seen=0;p.bag.sort();for(let i=p.bag.length-1;i>0;i--){const j=rnd(g,p.id,i+1);[p.bag[i],p.bag[j]]=[p.bag[j],p.bag[i]];}}
+function putBack(g,p,c){if(p.seen)p.seen=0;p.bag.splice(rnd(g,p.id,p.bag.length+1),0,c);}
+const takeNext=(g,p)=>{if(p.seen)p.seen--;return p.bag.pop();};
 function place(g,p,c,sh){
   const prevWhite=p.fresh&&p.pot.at(-1)?.c[0]==='w',boom=wouldFizzle(g,p,c),d=p.dbl,spill=spilling(g,p);
+  if(p.power==='edge'&&!boom&&!p.boom&&heat(g,p)>=NUM.edgeAt)p.edge++;
   if(spill)p.bowl.push(c);
   else{
     const e=actsAs(g,p,c),x={c,at:0,from:p.pos};let m=moveOf(g,p,c);p.dbl=false;
@@ -131,7 +190,7 @@ function handle(g,p,c,sh){if(c[0]==='r'&&book(g,'r')===2){p.aside.push(c);p.fres
 function useShield(p){const sh=p.shield;if(p.shield)p.shield--;return sh;}
 function drawOne(g,p){
   if(!p.bag.length){p.st='out';return finishDraw(g,p);}
-  const sh=useShield(p),c=takeNext(g,p);p.lastDrawn=c;p.drawN=(p.drawN||0)+1;handle(g,p,c,sh);
+  if(g.cfg.springs)p.begun=true;const sh=useShield(p),c=takeNext(g,p);p.lastDrawn=c;p.drawN=(p.drawN||0)+1;handle(g,p,c,sh);
 }
 function finishDraw(g,p){if(p.aside.length)ask(g,p,{k:'aside',chips:[...p.aside]});}
 const useHeld=(g,p,i)=>place(g,p,p.hold.splice(i,1)[0],useShield(p));
@@ -166,7 +225,7 @@ function flow(g){
       g.phase='score';g.step=0;continue;
     }
     if(g.phase==='score'){if(busy(g))return;if(!scoreStep(g))continue;return;}
-    if(g.phase==='shop'){if(g.players.some(p=>!p.cart))return;if(!resolveShop(g))return;g.phase='gems';for(const p of g.players)p.rdone=!gemMoves(g,p).length;continue;}
+    if(g.phase==='shop'){if(g.players.some(p=>!p.cart))return;if(!resolveShop(g))return;g.phase='gems';for(const p of g.players)p.rdone=!canSpend(g,p);continue;}
     if(g.phase==='gems'){if(busy(g)||g.players.some(p=>!p.rdone))return;endRound(g);if(g.phase==='over')return;return;}
     return;
   }
@@ -188,6 +247,7 @@ function rollDie(g,p,by){const f=DIE[rnd(g,table(g),6)];p.rep.push({k:'die',f,..
 function scoreStep(g){
   const P=g.players,n=P.length,order=P.map((_,i)=>P[(g.first+i)%n]),s=g.step++;
   if(s===0){ // bonus die
+    if(g.cfg.springs)for(const p of P)p.steps=climbs(p); // before any chip is traded or upgraded
     const safe=P.filter(p=>!p.boom);
     const ps=[...new Set(safe.map(score))].sort((a,b)=>b-a),cut=has(g,'dazzle')?rankCut(safe):ps[0]??Infinity;
     for(const p of order)if(!p.boom&&score(p)>=cut)rollDie(g,p);
@@ -230,6 +290,7 @@ function scoreStep(g){
     if(has(g,'rainbow')&&new Set(p.pot.map(x=>x.c[0])).size>=4)e({pts:3});
     if(has(g,'longpour')&&p.pot.length>=8)e({pts:1,ruby:1});
     if(has(g,'daredevil')&&!p.boom&&[6,7].includes(whiteSum(p)))e({pts:2});
+    if(g.cfg.springs){payNeighbor(g,p);climb(g,p,p.steps.length,{why:p.steps});}
     const T=TRACK[score(p)];
     if(!p.boom||p.saved)p.mode='both';
     else if(isFinal(g)){const w=potPts(p)*(g.cfg.twists.finale?2:1);p.mode=w>=Math.floor(T.coins/5)?'points':'shop';}
@@ -239,7 +300,7 @@ function scoreStep(g){
     for(const p of order){const T=TRACK[score(p)];let v=potPts(p)*(isFinal(g)&&g.cfg.twists.finale?2:1);
       if(p.mode==='shop')v=0;
       p.pts+=v;p.gotPts=v;p.rep.push({k:'score',pts:v,...(p.boom&&{took:p.mode}),...(p.bowl?.length&&{bowl:bowlPts(p)})});p.coins=p.mode==='points'?0:T.coins;}
-    if(isFinal(g)){for(const p of order){const v=Math.floor(p.coins/5);if(v){p.pts+=v;p.rep.push({k:'coins',pts:v});}p.cart=[];p.rdone=!(g.cfg.tubes&&gemMoves(g,p).length);}g.phase='gems';return false;}
+    if(isFinal(g)){for(const p of order){const v=Math.floor(p.coins/5);if(v){p.pts+=v;p.rep.push({k:'coins',pts:v});}p.cart=[];p.rdone=!(g.cfg.tubes&&gemMoves(g,p).length);}g.phase='gems';if(g.cfg.springs)for(const p of P){p.rdone=false;p.rdone=!canSpend(g,p);}return false;}
     for(const p of order)p.cart=p.mode==='points'?[]:null;
     g.phase='shop';
   }
@@ -253,17 +314,19 @@ function nextOpts(p){p.asks=p.asks.filter(q=>q.k!=='next'||(q.opts=[...new Set(p
 export const price=(g,c)=>Math.max(0,rule(g,c[0]).price[val(c)]-(has(g,'sale')?1:0));
 export const maxBuy=g=>has(g,'queue')?3:2;
 export function shopList(g){return buyable(g).flatMap(k=>Object.keys(rule(g,k).price).map(v=>k+v)).map(c=>({c,price:price(g,c),left:g.supply[c],open:unlocked(g,c[0])}));}
-export function cartError(g,p,cart,coins=p.coins,most=maxBuy(g)){
+export function cartError(g,p,cart,coins=p.coins,most){
+  const shop=most===undefined,pair=shop&&hasPower(p,'twins')?1:0;most??=maxBuy(g); // twins: one color may come twice
   if(!Array.isArray(cart)||cart.length>most)return 'Too many chips';if(cart.some(c=>typeof c!=='string'))return 'Not for sale';
-  if(new Set(cart.map(c=>c[0])).size!==cart.length)return 'Pick different colors';
-  for(const c of cart){if(!buyable(g).includes(c?.[0])||rule(g,c[0]).price[val(c)]===undefined)return 'Not for sale';if(!unlocked(g,c[0]))return 'Not on sale yet';if(!g.supply[c])return 'Sold out';}
-  if(sum(cart.map(c=>price(g,c)))>coins)return 'Not enough coins';return null;
+  if(new Set(cart.map(c=>c[0])).size<cart.length-pair)return 'Pick different colors';
+  for(const c of cart){if(!buyable(g).includes(c?.[0])||rule(g,c[0]).price[val(c)]===undefined)return 'Not for sale';if(!unlocked(g,c[0]))return 'Not on sale yet';if(g.supply[c]<cart.filter(x=>x===c).length)return 'Sold out';}
+  if(cartCost(g,p,cart,shop)>coins)return 'Not enough coins';return null;
 }
 // Baskets are resolved in seat order from the first player, so a scarce chip goes to whoever is earlier.
 function resolveShop(g){
   const n=table(g);let ok=true;
   for(let i=0;i<n;i++){const p=g.players[(g.first+i)%n];if(p.cartDone)continue;
-    const miss=p.cart.find(c=>!g.supply[c]);if(miss){p.cart=null;p.short=miss;ok=false;continue;}
+    const miss=p.cart.find(c=>g.supply[c]<p.cart.filter(x=>x===c).length);if(miss){p.cart=null;p.short=miss;ok=false;continue;}
+    if(thriftPays(g,p)){p.rubies+=NUM.thriftRuby;p.pts+=NUM.thriftPts;p.rep.push({k:'near',pow:'thrift',ruby:NUM.thriftRuby,pts:NUM.thriftPts,late:1});}
     for(const c of p.cart)give(g,p,c);p.bought=[...p.cart];p.cartDone=true;}
   if(ok)for(const p of g.players)p.cartDone=false;return ok;
 }
@@ -271,6 +334,7 @@ export function gemMoves(g,p,s={r:p.rubies,flask:p.flask,tube:p.tube,start:p.sta
 function endRound(g){
   g.hist.push(g.players.map(p=>p.pts));
   for(const p of g.players){p.next=isFinal(g)?[]:p.pot.filter(x=>x.nx).sort((a,b)=>a.nx-b.nx).map(x=>x.c);for(const x of p.pot)if(isFinal(g)||!x.nx)p.bag.push(x.c);p.lastBowl=p.bowl||[];p.bag.push(...p.lastBowl);p.bowl=[];if(p.stash){p.bag.push(p.stash);p.stash=null;}p.bag.sort();p.lastPot=p.pot;p.lastRep=p.rep;p.lastBoom=p.boom;p.lastScore=score(p);
+    if(isFinal(g)&&hasPower(p,'collect')){const n={};for(const c of[...p.bag,...p.aside])if(c[0]!=='w')n[c[0]]=(n[c[0]]||0)+1;const v=NUM.collectPts*Object.values(n).filter(x=>x>=NUM.collectOwn).length;if(v){p.pts+=v;p.rep.push({k:'near',pow:'collect',pts:v,late:1});}}
     if(p.tally){const t=p.tally;if(p.boom)t.fizz++;else if(whiteSum(p)===7)t.safe7++;t.best=Math.max(t.best,score(p));(t.log??=[]).push([score(p),p.boom?1:0]);t.die+=p.rep.filter(x=>x.k==='die').length;t.draws+=p.pot.length;t.white+=p.pot.filter(x=>x.c[0]==='w').length;t.rubies+=p.rep.reduce((n,x)=>n+(x.ruby||0),0);}p.pot=[];}
   if(isFinal(g)){
     for(const p of g.players){const v=Math.floor(p.rubies/2);p.pts+=v;p.rubies-=2*v;p.gemPts=v;}
@@ -290,6 +354,8 @@ function act1(g,i,a){
   if(a.t==='answer'){const r=answer(g,p,a);if(!r.ok)return r;g.n++;flow(g);return r;}
   if(a.t==='roll')return rollShown(g,p);
   if(p.asks.length)return no('Answer first');
+  if(g.cfg.springs&&a.t==='help')return hire(g,p,a);
+  if(g.cfg.springs&&a.t==='near')return askNeighbor(g,p);
   if(g.phase==='draw'){
     if(p.st!=='draw')return no('You have finished');
     if(a.t==='flask'){if(!canFlask(g,p))return no('Flask not usable now');if(p.bowl?.length)putBack(g,p,p.bowl.pop());else{const x=p.pot.pop();putBack(g,p,x.c);p.pos=x.from;p.dbl=!!x.d;}p.flask=false;p.fresh=false;p.placed--;g.n++;return{ok:true};}
@@ -321,10 +387,11 @@ function answer(g,p,a){
   switch(q.k){
     case'event':if(!q.opts.includes(v))return no('Pick one');
       if(q.ev==='bets'){p.bet=+v;return done();}
-      if(v==='oranges'){gain(g,p,'o1');gain(g,p,'o1');}if(v==='ruby')p.rubies++;if(v==='spaces')p.head=3;
+      if(v==='oranges'){gain(g,p,'o1');gain(g,p,'o1');}if(v==='ruby')p.rubies++;if(v==='spaces')p.head+=3;
       if(v==='clean'){p.rubies-=2;p.bag.splice(p.bag.indexOf('w1'),1);g.supply.w1++;}
       if(v==='b1'||v==='r1'){if(!give(g,p,v)){q.opts=q.opts.filter(o=>o!==v);return no('Sold out');}p.bag.splice(p.bag.indexOf('o1'),1);g.supply.o1++;}
       return done();
+    case'near':if(!q.opts.includes(v))return no('Pick one');p.power=v;return done();
     case'peek':{if(v!==null&&!(Number.isInteger(v)&&v>=0&&v<q.chips.length))return no('Pick one');p.asks.shift();
       q.chips.forEach((c,i)=>{if(i!==v)putBack(g,p,c);});
       if(v===null){p.fresh=false;return{ok:true};}
@@ -332,7 +399,7 @@ function answer(g,p,a){
     case'putback':if(v){const x=p.pot.splice(-2,1)[0];putBack(g,p,x.c);}return done();
     case'aside':{if(!Array.isArray(v)||v.length!==q.chips.length||v.some(x=>!['pot','keep','bag'].includes(x)))return no('Choose for each');
       const keep=[];q.chips.forEach((c,i)=>{if(v[i]==='pot'&&spilling(g,p)){p.placed++;p.bowl.push(c);}else if(v[i]==='pot'){const from=p.pos,m=moveOf(g,p,c);p.dbl=false;p.placed++;p.pos=Math.min(MAX_POS,p.pos+m);p.pot.push({c,at:p.pos,from});}else if(v[i]==='bag')p.bag.push(c);else keep.push(c);});p.aside=keep;return done();}
-    case'start':if(v!=='pot'&&v!=='tube')return no('Pick one');{p.asks.shift();const r=p.rubies;bump(g,p,v);tubesFull(g,p);if(g.phase==='gems'&&p.rubies>r)p.rdone=!gemMoves(g,p).length;return{ok:true};}
+    case'start':if(v!=='pot'&&v!=='tube')return no('Pick one');{p.asks.shift();const r=p.rubies;bump(g,p,v);tubesFull(g,p);if(g.phase==='gems'&&p.rubies>r)p.rdone=!canSpend(g,p);return{ok:true};}
     case'pick':if(!q.opts.includes(v))return no('Pick one');if(!give(g,p,v)){const o=q.opts.filter(c=>g.supply[c]);if(gain(g,p,o[0]||v))p.rep.push({k:'gain',chip:o[0],by:'g'});}else p.rep.push({k:'gain',chip:v,by:'g'});return done();
     case'boost':{if(!Number.isInteger(v)||v<0||v>q.max)return no('Bad number');p.asks.shift();p.rubies-=v;if(v)p.rep.push({k:'boost',n:v});moveStart(g,p,v);return{ok:true};}
     case'prize':if(v!=='start'&&v!=='ruby')return no('Pick one');p.asks.shift();purplePrize(g,p,v==='start'?3:2);return{ok:true};

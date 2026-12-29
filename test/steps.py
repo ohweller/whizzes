@@ -4,13 +4,15 @@
 import sys,os,json
 from playwright.sync_api import sync_playwright
 N=int((sys.argv+['120'])[1]);SEED=int((sys.argv+['','1'])[2]) if len(sys.argv)>2 else 1;errs=[]
-JS=r'''([seed,exp])=>{let z=seed;const R=n=>{z=(z*48271)%2147483647;return z%n;},pick=a=>a[R(a.length)],E=__whizz.E,S=__whizz.S(),bad=[],seen={};
+JS=r'''([seed,exp,hot])=>{let z=seed;const R=n=>{z=(z*48271)%2147483647;return z%n;},pick=a=>a[R(a.length)],E=__whizz.E,S=__whizz.S(),bad=[],seen={};
  const top=exp?6:4,books={};for(const k of 'gbryp')books[k]=1+R(top);if(exp){if(R(2))books.k=5+R(2);if(R(2))books.t=1+R(5);}
- const n=2+R(4),g=E.newGame({seed,rounds:3,books,tubes:!!R(2),big:exp&&!!R(2),overflow:!!R(2),events:true,twists:{finale:!R(3),rich:!R(3)},players:Array.from({length:n},(_,i)=>({name:'P'+i,bot:i?'medium':null}))});
+ const n=2+R(4),g=E.newGame({seed,rounds:3,books,tubes:!!R(2),big:exp&&!!R(2),overflow:!!R(2),events:true,springs:hot,twists:{finale:!R(3),rich:!R(3)},players:Array.from({length:n},(_,i)=>({name:'P'+i,bot:i?'medium':null}))});
  if(R(2))g.deck=['raccoon','bets','stampede','rainbow'].sort(()=>R(2)-.5).concat();
  for(const p of g.players){if(R(2))p.start=R(45);p.pts=R(9);p.tube=R(12);for(const c of['g1','g2','p1','p1','b1','k1','k1','r1','y1',...(exp?['t1']:[])])if(g.supply[c]>0&&R(2)){g.supply[c]--;p.bag.push(c);}p.bag.sort(()=>R(2)-.5);}
- const val={event:q=>pick(q.opts),peek:q=>{const i=q.chips.findIndex(c=>c[0]!=='w');return i<0?null:i;},putback:()=>true,aside:q=>q.chips.map(()=>pick(['pot','keep','bag'])),fizzle:()=>pick(['points','shop']),start:()=>pick(['pot','tube']),pick:q=>pick(q.opts),boost:q=>R(q.max+1),trade:q=>R(q.max+1),prize:()=>pick(['start','ruby']),upgrade:q=>{const L=q.opts.map((o,i)=>i).filter(i=>g.supply[q.opts[i][1]]);return L.length?pick(L):null;},next:q=>pick(q.opts),pay:()=>true,back:q=>pick(q.opts),hold:()=>0,spend:q=>{const o=E.shopList(g).filter(x=>x.open&&x.left&&x.price<=q.coins);return o.length?[pick(o).c]:[];}};
- const move=()=>{const i=pick(E.waitingOn(g)),p=g.players[i],q=p.asks[0];let a;if(q)a={t:'answer',id:q.id,v:val[q.k](q)};
+ if(hot){for(const p of g.players){p.trail=R(11);p.rubies+=R(6);}}
+ const val={near:q=>pick(q.opts),event:q=>pick(q.opts),peek:q=>{const i=q.chips.findIndex(c=>c[0]!=='w');return i<0?null:i;},putback:()=>true,aside:q=>q.chips.map(()=>pick(['pot','keep','bag'])),fizzle:()=>pick(['points','shop']),start:()=>pick(['pot','tube']),pick:q=>pick(q.opts),boost:q=>R(q.max+1),trade:q=>R(q.max+1),prize:()=>pick(['start','ruby']),upgrade:q=>{const L=q.opts.map((o,i)=>i).filter(i=>g.supply[q.opts[i][1]]);return L.length?pick(L):null;},next:q=>pick(q.opts),pay:()=>true,back:q=>pick(q.opts),hold:()=>0,spend:q=>{const o=E.shopList(g).filter(x=>x.open&&x.left&&x.price<=q.coins);return o.length?[pick(o).c]:[];}};
+ const extra=()=>{for(const p of g.players){if(p.asks.length)continue;if(E.nearNow(g,p)&&R(2))E.act(g,p.id,{t:'near'});for(const k of g.helpers||[])if(R(2)&&E.helpNow(g,p,k))E.act(g,p.id,{t:'help',k,c:k==='mail'?p.bag[0]:k==='trade'?E.tradeable(g,p)[0]:undefined});}};
+ const move=()=>{if(hot&&!R(3))extra();if(!E.waitingOn(g).length)return;const i=pick(E.waitingOn(g)),p=g.players[i],q=p.asks[0];let a;if(q)a={t:'answer',id:q.id,v:val[q.k](q)};
   else if(g.phase==='shop'){const o=E.shopList(g).filter(x=>x.open&&x.left&&x.price<=p.coins);a={t:'buy',cart:o.length&&R(3)?[pick(o).c]:[]};}
   else if(g.phase==='gems'){const m=E.gemMoves(g,p);a={t:'gems',plan:m.length&&R(3)?[pick(m)]:[]};}
   else a={t:p.bag.length&&(p.pot.length<2||E.fizzleChance(g,p)<.3+R(3)/10)?'draw':'stop'};const r=E.act(g,i,a);if(!r.ok&&r.err!=='Sold out')throw Error(JSON.stringify([a,r,q]));};
@@ -39,7 +41,7 @@ with sync_playwright() as p:
     pg.goto('file://'+os.path.abspath(os.environ.get('PAGE') or os.path.join(os.path.dirname(__file__),'../dist/index.html')));pg.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({motion:'off',sound:false,buzz:false}))");pg.reload()
     bad=[];seen={}
     for i in range(N):
-        r=pg.evaluate(JS,[SEED*1000+i,i%2==1]);bad+=r['bad']
+        r=pg.evaluate(JS,[SEED*1000+i,i%2==1,i%4>1]);bad+=r['bad']
         for k,v in r['seen'].items():seen[k]=seen.get(k,0)+v
     b.close()
 print(N,'games, screens read:',json.dumps(seen));print('wrong',len(bad));[print('  ',x) for x in bad[:12]];print('errors',errs[:4]);sys.exit(bool(bad or errs))

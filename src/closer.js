@@ -4,8 +4,9 @@
 import {TRACK} from './data.js';
 import {book,val,has,isFinal,limit,heat,canFlask,potsHidden,fizzleChance,acts} from './engine.js';
 const LIMIT=.25,DEALS=72,TABLES=72; // a rival is taken to stop when its danger is above LIMIT; how many times to deal its own bag for each choice, and the rivals' bags
+// It does not know the Hot Springs trail or the neighbors, so in those games Expert plays the last round as Hard does.
 const RULES={w:1,o:2,k:2,g:4,b:4,r:4,y:4,p:4}; // versions this can play out in its head
-export const canClose=(g,p)=>isFinal(g)&&!potsHidden(g)&&!g.cfg.tubes&&!g.cfg.books.t&&!p.asks.length&&!p.hold?.length&&p.pos<52&&Object.keys(RULES).every(k=>book(g,k)<=RULES[k]);
+export const canClose=(g,p)=>isFinal(g)&&!g.cfg.springs&&!potsHidden(g)&&!g.cfg.tubes&&!g.cfg.books.t&&!p.asks.length&&!p.hold?.length&&p.pos<52&&Object.keys(RULES).every(k=>book(g,k)<=RULES[k]);
 // Its own dice, started from what is on the table, so the same table always gives the same choice.
 function dice(g){let h=g.round*7+g.players.length;const mixIn=x=>{h=Math.imul(h^x,0x85ebca6b);h^=h>>>13;};
   for(const p of g.players){mixIn(p.pos);mixIn(p.pts*64+p.rubies);mixIn(p.bag.length);for(const c of [...p.bag].sort())mixIn(c.charCodeAt(0)*8+val(c));}

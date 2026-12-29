@@ -1,0 +1,78 @@
+// Hot Springs and neighbors. Every power and helper text is pinned to a scenario: if the words change, play it through again and copy in the new code.
+import test from 'node:test';import A from 'node:assert/strict';import {createHash} from 'node:crypto';
+import * as E from '../src/engine.js';import {decide,LEVELS} from '../src/bots.js';import {soundGame} from '../src/room.js';import {supplyFor,mend} from '../src/data.js';
+import {TRAIL,TOP_SPOT,CLIMBS,NUM,POWERS,POWER_KEYS,HELPERS,HELPER_KEYS} from '../src/springs.js';import {PEOPLE} from '../src/people.js';import {portrait} from '../src/faces.js';import {RULES} from '../src/rules.js';import {RATING} from '../src/springbots.js';
+const code=s=>{let h=5381;for(const c of s)h=(Math.imul(h,33)^c.codePointAt(0))>>>0;return h.toString(36);};
+const ok=r=>A.ok(r.ok,r.err),no=r=>A.ok(!r.ok);
+// A game where P0 has this power, the others have dull ones, and these helpers are in play.
+const mk=(power='tidy6',helpers=[],o={})=>{const g=E.newGame({seed:7,events:false,springs:true,players:Array.from({length:o.n||3},(_,i)=>({name:'P'+i})),...o});
+  g.players.forEach((p,i)=>{ok(E.act(g,i,{t:'answer',id:p.asks[0].id,v:p.asks[0].opts[0]}));p.power=i?'collect':power;p.rubies=9;});g.helpers=helpers;return g;};
+const D=(g,i)=>ok(E.act(g,i,{t:'draw'})),S=(g,i)=>ok(E.act(g,i,{t:'stop'})),H=(g,i,k,c)=>E.act(g,i,{t:'help',k,...(c&&{c})});
+const load=(g,i,cs)=>g.players[i].bag.push(...[...cs].reverse()),run=(g,i,cs)=>{load(g,i,cs);for(const _ of cs)D(g,i);};
+const rest=g=>g.players.forEach((p,i)=>{if(p.st==='draw')S(g,i);});
+const auto=(g,upto,skip=[])=>{for(let k=0;k<3000&&!upto(g);k++){const i=E.waitingOn(g).find(i=>!skip.includes(i));if(i===undefined)return;ok(E.act(g,i,decide(g,i,()=>.5)));}};
+const shop=(g,coins)=>{rest(g);auto(g,g=>g.phase==='shop');A.equal(g.phase,'shop');if(coins!==undefined)g.players.forEach(p=>p.coins=coins);};
+const buy=(g,i,cart)=>E.act(g,i,{t:'buy',cart}),gems=g=>{g.players.forEach((p,i)=>{if(!p.cart)ok(buy(g,i,[]));});A.equal(g.phase,'gems');};
+const near=(g,i=0)=>g.players[i].rep.filter(x=>x.k==='near').map(({pts,ruby})=>[pts||0,ruby||0]),trail=(g,i=0)=>g.players[i].rep.find(x=>x.k==='trail');
+const seen=new Set(),pin=(L,k,c,f)=>test(k+': '+(L[k].t||L[k].n),()=>{seen.add(k);A.equal(code(L[k].d),c,`The words changed to "${L[k].d}". Play it through again, then use code '${code(L[k].d)}'.`);f();});
+/* ---- neighbors ---- */
+pin(POWERS,'tidy6','5qjgem',()=>{A.equal(NUM.tidyChips,5);A.equal(NUM.tidyWhites,5);A.equal(NUM.tidyPts,5);
+  for(const[hand,pay]of[[['w3','w2','o1','o1','g1'],[[5,0]]],[['w3','w2','o1','o1'],[]],[['w3','w2','w1','o1','g1'],[]]]){const g=mk('tidy6');run(g,0,hand);shop(g);A.deepEqual(near(g),pay,hand.join());}
+  const g=mk('tidy6');run(g,0,['w3','o1','o1','o1','w3','w2']);A.ok(g.players[0].boom);shop(g);A.deepEqual(near(g),[]);});
+pin(POWERS,'edge','n7ub1i',()=>{const g=mk('edge');run(g,0,['w3','w3','o1']);A.equal(g.players[0].edge,0);run(g,0,['w1','o1','g1']);A.equal(g.players[0].edge,2);shop(g);A.deepEqual(near(g),[[2,0]]);
+  const f=mk('edge');run(f,0,['w3','w3','w1','o1','w1']);A.ok(f.players[0].boom);shop(f);A.deepEqual(near(f),[[1,0]]);});
+pin(POWERS,'twins','1xqr3r2',()=>{const g=mk('twins');shop(g,9);A.equal(NUM.twinsOff,3);A.equal(E.cartError(g,g.players[0],['g1','g1']),null);A.equal(E.cartCost(g,g.players[0],['g1','g1']),5);no(buy(g,1,['g1','g1']));
+  g.players[0].coins=4;no(buy(g,0,['g1','g1']));g.players[0].coins=9;g.supply.g1=1;no(buy(g,0,['g1','g1']));g.supply.g1=5;no(buy(g,0,['g1','g1','o1']));const n=g.players[0].bag.concat(g.players[0].pot.map(x=>x.c)).filter(c=>c==='g1').length;ok(buy(g,0,['g1','g1']));gems(g);A.equal(g.players[0].bag.concat(g.players[0].pot.map(x=>x.c)).filter(c=>c==='g1').length,n+2);A.equal(g.supply.g1,3);
+  const h=mk('twins');shop(h,20);A.equal(E.cartError(h,h.players[0],['b1','b2']),null);A.equal(E.cartError(h,h.players[0],['b1'],20,2),null);A.ok(E.cartError(h,h.players[0],['b1','b1'],20,2),'not in the bonus shop');
+  // The last two go to whoever is earlier; the other one chooses again.
+  const t=mk('twins');t.players[1].power='twins';shop(t,20);t.supply.r1=3;ok(buy(t,0,['r1','r1']));ok(buy(t,1,['r1','r1']));ok(buy(t,2,[]));A.equal(t.players[1].cart,null);A.equal(t.players[1].short,'r1');A.equal(t.supply.r1,1);});
+pin(POWERS,'peek','bq8qeo',()=>{const g=mk('peek');load(g,0,['w2','o1']);ok(E.act(g,0,{t:'near'}));A.equal(g.players[0].seen,1);A.equal(g.players[0].bag.at(-1),'w2');no(E.act(g,0,{t:'near'}));D(g,0);A.equal(g.players[0].lastDrawn,'w2');A.equal(g.players[0].seen,0);no(E.act(g,0,{t:'near'}));no(E.act(g,1,{t:'near'}));
+  const h=mk('peek');ok(E.act(h,0,{t:'near'}));ok(E.act(h,0,{t:'shake'}));A.equal(h.players[0].seen,0);auto(h,g=>g.round===2&&g.phase==='draw');A.ok(E.nearNow(h,h.players[0]),'again next round');});
+pin(POWERS,'thrift','m2uhry',()=>{A.equal(NUM.thriftCoins,2);for(const[coins,pay]of[[5,[[1,1]]],[4,[]]]){const g=mk('thrift');shop(g,coins);const r=g.players[0].rubies,p=g.players[0].pts;ok(buy(g,0,['o1']));gems(g);A.deepEqual(near(g),pay);A.equal(g.players[0].rubies-r,pay.length);A.equal(g.players[0].pts-p,pay.length);}
+  const g=mk('thrift');run(g,0,['w3','w3','w3']);rest(g);ok(E.act(g,0,{t:'answer',id:g.players[0].asks[0].id,v:'points'}));gems(g);A.deepEqual(near(g),[],'no shopping, no saving');});
+pin(POWERS,'collect','dj4rbn',()=>{const g=mk('collect',[],{rounds:1});const p=g.players[0];p.bag.push('b1','b2','b4','r1','r1','o1','o1');auto(g,g=>g.phase==='over');A.deepEqual(p.lastRep.filter(x=>x.k==='near').map(x=>x.pts),[2],'blue and pumpkin, not white');});
+pin(POWERS,'climber','1b29c5x',()=>{const g=mk('climber');run(g,0,['o1','o1','o1']);shop(g);A.deepEqual(near(g),[[1,1]]);const h=mk('climber');run(h,0,['r4','o1']);shop(h);A.deepEqual(near(h),[]);const t=mk('climber');t.players[0].trail=TOP_SPOT-1;run(t,0,['o1','o1','o1']);shop(t);A.deepEqual(near(t),[],'only 1 step left');});
+pin(POWERS,'scrap','1dgjekj',()=>{const g=mk('scrap');const all=p=>[...p.bag,...p.pot.map(x=>x.c)].filter(c=>c==='w1').length,p=g.players[0];shop(g);no(E.act(g,0,{t:'near'}));gems(g);const w=all(p),r=p.rubies,s=g.supply.w1;ok(E.act(g,0,{t:'near'}));A.equal(all(p),w-1);A.equal(p.rubies,r-2);A.equal(g.supply.w1,s+1);ok(E.act(g,0,{t:'near'}));A.equal(NUM.scrapMax,2);p.rubies=9;no(E.act(g,0,{t:'near'}));
+  const f=mk('scrap',[],{rounds:1});rest(f);auto(f,g=>g.phase!=='draw');A.ok(!E.nearNow(f,f.players[0]),'no use in the last round');});
+/* ---- helpers ---- */
+const once=(g,k,c)=>{const p=g.players[0],r=p.rubies;p.rubies=HELPERS[k].cost-1;no(H(g,0,k,c));p.rubies=r;ok(H(g,0,k,c));p.rubies=9;no(H(g,0,k,c));};
+pin(HELPERS,'lift','1w78vlq',()=>{const g=mk('tidy6',['lift']),p=g.players[0];once(g,'lift');A.equal(p.pos,3);run(g,0,['g1']);A.equal(p.pos,4);D(g,1);no(H(g,1,'lift'));});
+pin(HELPERS,'fire','1ku4db1',()=>{const g=mk('tidy6',['fire']),p=g.players[0];run(g,0,['w3','w3']);once(g,'fire');A.equal(E.limit(g,p),9);run(g,0,['w3']);A.ok(!p.boom);shop(g);gems(g);auto(g,g=>g.round===2&&g.phase==='draw');A.equal(E.limit(g,p),7);});
+pin(HELPERS,'mail','45wopi',()=>{const g=mk('tidy6',['mail']),p=g.players[0];p.bag.unshift('r4');no(H(g,0,'mail','y4'));no(H(g,0,'mail'));once(g,'mail','r4');A.deepEqual(p.pot.map(x=>x.c),['r4']);A.equal(p.pos,4);D(g,1);no(H(g,1,'mail','g1'));});
+pin(HELPERS,'library','11c8nuh',()=>{const g=mk('tidy6',['library']),p=g.players[0];load(g,0,['w1','o1','g1']);once(g,'library');A.equal(p.seen,3);D(g,0);A.equal(p.lastDrawn,'w1');A.equal(p.seen,2);D(g,0);D(g,0);A.equal(p.lastDrawn,'g1');A.equal(p.seen,0);});
+pin(HELPERS,'tow','1ovzhv5',()=>{const g=mk('tidy6',['tow']);run(g,0,['w3','w3','w3']);shop(g);gems(g);no(H(g,1,'tow'));once(g,'tow');auto(g,g=>g.round===2&&g.phase==='draw');A.equal(g.players[0].head,4);A.equal(g.players[0].pos,E.base(g.players[0]));auto(g,g=>g.round===3&&g.phase==='draw');A.equal(g.players[0].head,0);});
+pin(HELPERS,'band','1vx2wss',()=>{const g=mk('tidy6',['band']);run(g,1,['r4','r4','r4']);shop(g);gems(g);const n=()=>g.players[0].rep.filter(x=>x.k==='die').length;A.equal(n(),0);once(g,'band');A.equal(n(),1);});
+pin(HELPERS,'photo','76nntw',()=>{const g=mk('tidy6',['photo']);run(g,0,['g1','r4']);shop(g);gems(g);const v=g.players[0].pts;once(g,'photo');A.equal(g.players[0].pts,v+4);});
+pin(HELPERS,'trade','6kcstr',()=>{const g=mk('tidy6',['trade']),p=g.players[0];p.bag.push('b2');shop(g,5);const s=g.supply.b2;no(H(g,0,'trade','w1'));once(g,'trade','b2');A.equal(p.coins,15);A.equal(g.supply.b2,s+1);A.ok(!p.bag.includes('b2'));ok(buy(g,0,['r2']));no(H(g,0,'trade','o1'));});
+pin(HELPERS,'guide','1rsr3we',()=>{const g=mk('tidy6',['guide']);run(g,0,['g1']);shop(g);gems(g);const p=g.players[0],r=p.rubies,v=p.pts;A.equal(p.trail,0);p.rubies=9;ok(H(g,0,'guide'));A.equal(p.trail,2);A.equal(p.rubies,9);A.equal(p.pts,v+1);A.ok(r);no(H(g,0,'guide'));const q=g.players[1],u=q.pts;q.trail=11;ok(H(g,1,'guide'));A.equal(q.trail,12);A.equal(q.pts,u+4);});
+/* ---- the trail ---- */
+test('the four climbs, each worth a step, and every prize on the way',()=>{A.deepEqual(Object.keys(CLIMBS),['pumpkins','big','trio','whites']);
+  for(const[hand,why]of[[['o1','o1'],[]],[['o1','o1','o1'],['pumpkins','trio']],[['r4'],['big']],[['g1','g2','g1'],['trio']],[['w3','w3'],[]],[['w3','w3','w1'],['whites']],[['w3','w3','w3'],['whites']],[['w1','w1','w1'],[]],[['w3','w3','w1','o1','o1','o1','r4'],['pumpkins','big','trio','whites']]]){const g=mk('tidy6');run(g,0,hand);shop(g);A.deepEqual(trail(g)?.why||[],why,hand.join());A.equal(g.players[0].trail,why.length);}
+  A.equal(TOP_SPOT,12);const g=mk('tidy6');run(g,0,['w3','w3','w1','o1','o1','o1','r4']);const p=g.players[0],n=p.bag.filter(c=>c==='o1').length;shop(g);const e=trail(g);A.deepEqual([e.from,e.to,e.pts,e.ruby,e.chip],[0,4,2,1,'o1']);A.equal(p.bag.filter(c=>c==='o1').length,n+1);
+  const h=mk('tidy6');h.players[0].trail=5;run(h,0,['o1','o1','o1']);shop(h);A.deepEqual([trail(h).to,trail(h).start,trail(h).pts],[7,1,2]);
+  const top=mk('tidy6');top.players[0].trail=11;run(top,0,['o1','o1','o1']);shop(top);A.equal(top.players[0].trail,12);A.equal(trail(top).pts,3);});
+test('last round: a chip or a start move is a point',()=>{for(const[from,pts]of[[2,1],[5,1]]){const g=mk('tidy6',[],{rounds:1});g.players[0].trail=from;load(g,0,['r4']);D(g,0);D(g,1);D(g,2);for(const i of[0,1,2])S(g,i);const e=(g.phase==='over'?g.players[0].lastRep:g.players[0].rep).find(x=>x.k==='trail');A.deepEqual([e.pts,e.start,e.chip],[pts,0,undefined]);}});
+test('a trail start move can be a tube',()=>{const g=mk('tidy6',[],{tubes:true});g.players[0].trail=5;run(g,0,['r4']);rest(g);A.equal(g.players[0].asks[0]?.k,'start');ok(E.act(g,0,{t:'answer',id:g.players[0].asks[0].id,v:'tube'}));A.equal(g.players[0].tube,1);});
+test('it pays after the event and before the pot',()=>{const g=mk('tidy6');run(g,0,['w3','w2','o1','o1','g1','r4']);shop(g);const L=g.players[0].rep.map(x=>x.k);A.ok(L.indexOf('near')<L.indexOf('trail')&&L.indexOf('trail')<L.indexOf('score'),L.join());});
+/* ---- the pick ---- */
+test('two different neighbors each, all at once; 5 players share only when the 8 run out',()=>{for(let s=1;s<60;s++)for(const n of[2,3,4,5]){const g=E.newGame({seed:s,springs:true,players:Array.from({length:n},(_,i)=>({name:'P'+i}))}),all=g.players.flatMap(p=>p.deal);A.equal(E.waitingOn(g).length,n);A.ok(g.players.every(p=>p.asks[0].k==='near'&&new Set(p.deal).size===2));A.equal(new Set(all).size,Math.min(8,n*2));A.equal(new Set(g.helpers).size,3);no(E.act(g,0,{t:'answer',id:g.players[0].asks[0].id,v:POWER_KEYS.find(k=>!g.players[0].deal.includes(k))}));}});
+/* ---- every mix, every bot ---- */
+const play=(o,rand,check)=>{const g=E.newGame(o),total=supplyFor(o.players.length,o);let k=0;while(g.phase!=='over'){A.ok(k++<9000,'never ends');const i=E.waitingOn(g)[0];A.notEqual(i,undefined,'stuck in '+g.phase);const a=decide(g,i,rand);ok(E.act(g,i,a));check?.(g,a);
+    if(k%9===0){const c={...g.supply};for(const p of g.players)for(const x of[...p.bag,...p.pot.map(x=>x.c),...p.aside,...p.hold,...p.bowl,...p.next,...(p.stash?[p.stash]:[]),...p.asks.filter(q=>q.k==='peek').flatMap(q=>q.chips)])c[x]++;A.deepEqual(c,total);A.ok(soundGame(JSON.parse(JSON.stringify(g))),'a phone would refuse this game: '+g.phase);}}return g;};
+test('whole games: 2 to 5 players, all Sets, tubes, twists, every level',()=>{const used=new Set(),powers=new Set(),lv=Object.keys(LEVELS);
+  for(let m=0;m<160;m++){let s=m*77+5;const rand=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/2**32;},b={};for(const k of'gbryp')b[k]=1+Math.floor(rand()*6);if(m%3===0)b.t=1+m%5;if(m%4===0)b.k=5+m%8/4;
+    const g=play({seed:m*991,springs:true,rounds:[5,7,9][m%3],books:b,tubes:m%2===0,big:m%5===0,overflow:m%3>0,events:m%4>0,twists:m%7===0?{together:true}:m%7===1?{finale:true,hidden:true,rich:true}:{},players:Array.from({length:2+m%4},(_,i)=>({name:'p'+i,bot:lv[(i+m)%lv.length]}))},rand);
+    for(const p of g.players){powers.add(p.power);p.used.forEach(k=>used.add(k));}}
+  A.equal(powers.size,8);A.deepEqual([...used].sort(),[...HELPER_KEYS].sort(),'bots use every helper');});
+test('a saved game plays on exactly the same',()=>{const o={seed:5,springs:true,tubes:true,players:[1,2,3,4].map(i=>({name:'P'+i,bot:'medium'}))};const a=E.newGame({...o,gid:'x'});let b=JSON.parse(JSON.stringify(a));while(a.phase!=='over'){const i=E.waitingOn(a)[0],m=decide(a,i,()=>.4);ok(E.act(a,i,m));b=mend(JSON.parse(JSON.stringify(b)));ok(E.act(b,i,m));}A.deepEqual(b,a);});
+test('a damaged game is refused',()=>{const g=mk('peek',['lift']);A.ok(soundGame(g));for(const f of[g=>g.players[0].power='boss',g=>g.players[0].trail=13,g=>g.helpers=['x'],g=>delete g.helpers,g=>g.players[0].used='lift',g=>g.players[0].seen=99,g=>g.players[0].rep.push({k:'near',pow:'<b>'}),g=>g.cfg.springs='yes']){const h=JSON.parse(JSON.stringify(g));f(h);A.ok(!soundGame(h),String(f));}});
+test('switched off, nothing changes: games play out as in 0.9.17, with no new fields',()=>{const h=createHash('sha256'),lv=['easy','medium','hard','medium:combo'];
+  for(let m=0;m<48;m++){let s=m*77+5;const rand=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/2**32;},b={};for(const k of'gbryp')b[k]=1+Math.floor(rand()*6);if(m%3===0)b.t=1+m%5;if(m%5===0)b.k=5+m%2;
+    const g=E.newGame({seed:m*991,gid:'x',rounds:[5,7,9][m%3],books:b,tubes:m%2===0,big:m%4===0,overflow:m%3>0,events:m%5>0,twists:m%7===0?{together:true}:{},players:Array.from({length:2+m%4},(_,i)=>({name:'p'+i,bot:lv[(i+m)%4]}))});
+    A.ok(!('helpers'in g)&&!('springs'in g.cfg)&&!('power'in g.players[0]));no(E.act(g,0,{t:'help',k:'lift'}));while(g.phase!=='over'){const i=E.waitingOn(g)[0];ok(E.act(g,i,decide(g,i,rand)));}h.update(JSON.stringify(g));}
+  A.equal(h.digest('hex'),'1eaebf0072d4cb266b14b9f117fb36c58ab63d5745d61bb56b0b7ca5872e589a');});
+/* ---- words and people ---- */
+test('people and powers are apart, and everything has words, a face and a rating',()=>{A.ok(PEOPLE.length>=1);const src=JSON.stringify(PEOPLE);for(const k of POWER_KEYS)A.ok(!new RegExp(`"${k}"`).test(src));
+  for(const p of PEOPLE){A.ok(p.name.length<=16&&p.line.length<=40,p.name);A.ok(/^<svg/.test(portrait(p))&&!/undefined|NaN/.test(portrait(p)));}A.equal(new Set(PEOPLE.map(p=>p.name)).size,PEOPLE.length);
+  for(const k of[...POWER_KEYS,...HELPER_KEYS])A.ok(seen.has(k),k);A.deepEqual(Object.keys(RATING),POWER_KEYS);
+  for(const s of[...Object.values(POWERS).flatMap(p=>[p.n,p.d]),...Object.values(HELPERS).flatMap(h=>[h.t,h.b,h.d]),...Object.values(CLIMBS).flatMap(c=>[c.t,c.n]),...PEOPLE.map(p=>p.line)])A.ok(!/[—;<>&]|colour|neighbour|undefined|NaN/i.test(s),s);A.ok(RULES.some(r=>r.id==='springs'));A.equal(TRAIL.length,13);});

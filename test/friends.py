@@ -10,7 +10,10 @@ sig=subprocess.Popen(['node',ROOT+'/test/pubserver.mjs',str(SIG)] if PUB else ['
 errs=[];URL=f'http://127.0.0.1:{WEB}/?sig={SIG}'+('&pub=1' if PUB else '')
 def phone(b,name,w=390,h=700,url=URL):
     c=b.new_context(viewport={'width':w,'height':h},has_touch=True);p=c.new_page();p.on('pageerror',lambda e:errs.append(name+': '+str(e)));p.on('console',lambda m:errs.append(name+': '+m.text) if m.type=='error' and 'vibrate' not in m.text and 'favicon' not in m.text and '404' not in m.text else None)
-    p.goto(url);p.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({motion:'calm',sound:false,check:false}))");p.goto('about:blank');p.goto(url);p.nm=name;return p
+    p.goto(url);p.evaluate("localStorage.setItem('whizzes.set',JSON.stringify({motion:'calm',sound:false,check:false}))")
+    if os.environ.get('CFG'):p.evaluate("c=>localStorage.setItem('whizzes.cfg',c)",os.environ['CFG'])
+    p.goto('about:blank');p.goto(url);p.nm=name;return p
+HS=[]
 def tap(p,a,t=8000):p.click(f'[data-a="{a}"]',timeout=t)
 def shot(p,n):p.screenshot(path=f'{OUT}/{n}.png')
 ST="()=>{const s=__whizz.S(),g=s.g;return g?{scr:s.screen,ph:g.phase,r:g.round,me:s.net?__whizz.F.room.seat:0,host:!!__whizz.F.room?.isHost,ids:__whizz.F.room?.X?.host,v:__whizz.F.room?.X?.v}:{scr:s.screen}}"
@@ -34,6 +37,10 @@ def step1(p):
             try:e.click(timeout=1500)
             except Exception:pass
             return sel
+    for q in ('[data-a^="hiredo:"]','[data-a=hspeek]','.hbtn[data-a^="hire:"]'):
+        e=p.query_selector(q)
+        if e and e.is_visible():
+            HS.append(q);p.wait_for_timeout(310);e.click(timeout=1500);return q
     f=p.evaluate("()=>{const s=__whizz.S(),g=s.g;if(!g||s.screen!=='game'||g.phase!=='draw')return null;const m=g.players[__whizz.F.room?.seat??0];return m.st==='draw'&&!m.asks.length&&!m.ready?__whizz.E.fizzleChance(g,m):null}")
     if f is None:return None
     try:tap(p,'stop' if f>.25 else 'draw',900)
@@ -76,5 +83,5 @@ if __name__=='__main__':
                 try:tap(ps[i],'menu',2500);ps[i].wait_for_timeout(400);shot(ps[i],f'menu{i}');ps[i].click('.sheet .close',timeout=2500)
                 except Exception as e:print('menu skipped')
             S=play(ps,lambda S:all(s.get('ph')=='over' for s in S),400,shots=True);print('game over on every phone',round(time.time()-t),'s',S)
-            print('scores agree',len({p.evaluate("JSON.stringify(__whizz.S().g.players.map(p=>p.pts))") for p in ps})==1);print('errors',errs)
+            print('scores agree',len({p.evaluate("JSON.stringify(__whizz.S().g.players.map(p=>p.pts))") for p in ps})==1);print('errors',errs,'springs taps',len(HS))
     finally:sig.kill()
