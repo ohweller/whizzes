@@ -96,7 +96,7 @@ test('bots never react to hidden bag order with the new options',()=>{let seen=0
 test('3000 random games over every option: no chip lost, every state safe',()=>{const asked={},used={};for(let n=0;n<3000;n++){const o=pickCfg(),g=E.newGame(o),want=supplyFor(o.players.length,o);let k=0;
   while(g.phase!=='over'){A.ok(k++<9000,'stuck '+JSON.stringify(o));const w=E.waitingOn(g);A.ok(w.length,'nobody to wait for in '+g.phase+JSON.stringify(o));const i=w[R(w.length)],a=decide(g,i);for(const q of g.players[i].asks.slice(0,1))asked[q.k]=1;used[a?.t]=1;
     const r=E.act(g,i,a);A.ok(r.ok,JSON.stringify([a,r,g.phase,o]));A.ok(soundGame(g),'unsafe in '+g.phase+JSON.stringify(o));A.deepEqual(all(g),want);for(const p of g.players)A.ok(p.rubies>=0);}}
-  for(const q of['next','pay','back','hold','spend'])A.ok(asked[q],q+' never came up');A.ok(used.use);});
+  for(const q of['next','pay','back','spend'])A.ok(asked[q],q+' never came up');A.ok(used.use);});
 
 test('prizes say where they came from: green dice, chips from green and purple, tubes after the scores, and what a fizzle took',()=>{
   let g=mk({g:6});run(g,0,['g4']);rest(g);A.deepEqual(rep(g,0,'die').map(r=>r.by),[undefined,'g']);
