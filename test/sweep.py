@@ -122,8 +122,8 @@ def bets_wait(b):
     h,c=new(b);g=join(b,c,'Sam');k=join(b,c,'Jo');begin([h,g,k])
     rig(h,"g.event='bets';g.phase='event';P.forEach(p=>{p.stash=null;p.bet=null;p.pot=[];p.st='draw';p.asks=[{id:++g.askN,k:'event',ev:'bets',opts:['0','1','2','3']}]})")
     wait(g,"document.querySelectorAll('.guess .b').length===4");g.wait_for_timeout(400);g.click('.guess .b:nth-child(2)');wait(g,"__whizz.S().g.players[1].bet===1");g.wait_for_timeout(300)
-    t=g.inner_text('.play');assert 'Blame' in t and not g.query_selector('[data-a=draw]'),t
-    g.reload();wait(g,"__whizz.S().screen==='game'&&!!document.querySelector('.play')");g.wait_for_timeout(400);assert not g.query_selector('.guess') and 'Blame' in g.inner_text('.play'),'the guess was asked again'
+    t=g.inner_text('.play');assert 'You are ready' in t and not g.query_selector('[data-a=draw]'),t
+    g.reload();wait(g,"__whizz.S().screen==='game'&&!!document.querySelector('.play')");g.wait_for_timeout(400);assert not g.query_selector('.guess') and 'You are ready' in g.inner_text('.play'),'the guess was asked again'
     k.context.close();wait(h,"__whizz.F.room.X.away.includes(2)",30000);h.evaluate("__whizz.F.room.playFor(2,true)");wait(h,"__whizz.S().g.players[2].bet!=null",15000);h.click('.guess .b:nth-child(1)');wait(g,"__whizz.S().g.phase==='draw'&&__whizz.S().g.players.every(p=>p.bet!=null)")
 @case
 def die_tie(b):
