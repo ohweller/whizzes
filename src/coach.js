@@ -54,7 +54,7 @@ const oddsText=o=>o.shield?'Your shield covers this draw':o.fizz?`${pct(o.fizz)}
 const sentence=o=>`Drawing has a ${pct(o.fizz)} chance to fizzle and ${gainText(o.gain)}.`;
 /* shopping */
 // True when the game's rules match the tests closely enough to lean on them. They used 4 players, 9 rounds and Sets 1 to 4.
-const tested=g=>!g.cfg.springs&&g.cfg.rounds===9&&g.players.length>2&&!isFinal(g)&&!g.cfg.big&&!(g.cfg.books.k>=5)&&!g.cfg.books.t&&['g','b','r','y','p'].every(k=>g.cfg.books[k]<=4);
+const tested=g=>!g.cfg.essence&&g.cfg.rounds===9&&g.players.length>2&&!isFinal(g)&&!g.cfg.big&&!(g.cfg.books.k>=5)&&!g.cfg.books.t&&['g','b','r','y','p'].every(k=>g.cfg.books[k]<=4);
 const same=g=>['1','2','3','4'].find(s=>['g','b','r','y','p'].every(k=>String(g.cfg.books[k])===s));
 export const buyRow=(s,r,c)=>BUYS[s]?.[r]?.[c]?.split('|').map(x=>{const[b,w]=x.split(' ');return{b:b.split('+'),win:parseFloat(w),tie:w.endsWith('~')};});
 const sold=(g,p,b)=>E.cartError(g,p,b)===null;

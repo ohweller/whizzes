@@ -10,7 +10,7 @@ const DAY=864e5,BOTS=['Odo','Pim','Vesna','Bram','Tilly'];
 export function friends(U){ // U: store,esc,btn,ic,sheet,set,cfg(),toast,render,VERSION,S,onGame,onQuit,color
   const{store,esc,btn,ic,S}=U;const TAB=Math.random().toString(36).slice(2);let room=null,net=null,beat=0,hidden=0,pill='',sentAt=0,last='';
   const myId=()=>{let i=store.get('id',null);if(!/^[a-z0-9]{12,30}$/.test(i||'')){i=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>(b%36).toString(36)).join('');store.set('id',i);}return i;};
-  const saves=()=>{const L=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('whizzes.room.')){const s=store.get(k.slice(8),null);if(s&&Date.now()-s.at<DAY&&/^[A-Z]{4}$/.test(k.slice(13)))L.push({code:k.slice(13),...s});else{localStorage.removeItem(k);localStorage.removeItem('whizzes.tab.'+k.slice(13));i=-1;}}}}catch{}return L.sort((a,b)=>b.at-a.at);};
+  const saves=()=>{const L=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('whizzes.room.')){const s=store.get(k.slice(8),null);if(s&&!s.x?.g?.cfg?.springs&&Date.now()-s.at<DAY&&/^[A-Z]{4}$/.test(k.slice(13)))L.push({code:k.slice(13),...s});else{localStorage.removeItem(k);localStorage.removeItem('whizzes.tab.'+k.slice(13));i=-1;}}}}catch{}return L.sort((a,b)=>b.at-a.at);};
   const server=()=>{const q=new URLSearchParams(location.search),p=q.get('sig');return p&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?{host:q.has('pub')?'pub.localhost':'127.0.0.1',port:+p,path:'/',secure:false}:{};};
   function open(){beat||=setInterval(pulse,250);net??=peerNet(server());room=new Room({net,id:myId(),name:U.set.name,look:U.look(),ver:U.VERSION,save:(c,d)=>store.set('room.'+c,d),on:hear,older(){const t=this.code&&store.get('tab.'+this.code,null);return!!t&&t!==TAB;}});return room;}
   const lost=()=>navigator.onLine===false?'No internet':'Reconnecting';
@@ -64,9 +64,9 @@ export function friends(U){ // U: store,esc,btn,ic,sheet,set,cfg(),toast,render,
     boot(){
       document.addEventListener('visibilitychange',()=>{if(document.hidden)hidden=Date.now();else if(room)room.wake(Date.now()-hidden);});addEventListener('pageshow',e=>{if(e.persisted)room?.wake();});
       addEventListener('hashchange',()=>{const c=codeIn(location.hash);if(c&&c!==room?.code){room?.leave();api.enter(c);U.render();}});
-      const h=codeIn(location.hash),cur=store.get('cur',null);if(h){api.enter(h);return true;}if(cur&&store.get('room.'+cur,null)){api.enter(cur);return true;}return false;},
+      const h=codeIn(location.hash),cur=store.get('cur',null);if(h){api.enter(h);return true;}if(cur&&store.get('room.'+cur,null)&&!store.get('room.'+cur,null).x?.g?.cfg?.springs){api.enter(cur);return true;}return false;},
     forget(){S.want=null;if(!room&&location.hash)try{history.replaceState(null,'',location.pathname+location.search);}catch{}},
-    enter(c){const s=store.get('room.'+c,null);S.sheet=null;mine(c);S.joinAt=performance.now();if(s&&Date.now()-s.at<DAY&&(s.x||s.host)){S.screen='room';open().resume(c,s);}else{S.want=c;S.screen='friends';if(U.set.name!=='You'){S.want=null;S.screen='room';open().join(c);}}},
+    enter(c){const s=store.get('room.'+c,null);S.sheet=null;mine(c);S.joinAt=performance.now();if(s&&!s.x?.g?.cfg?.springs&&Date.now()-s.at<DAY&&(s.x||s.host)){S.screen='room';open().resume(c,s);}else{S.want=c;S.screen='friends';if(U.set.name!=='You'){S.want=null;S.screen='room';open().join(c);}}},
     ACT:{
       friends(){S.want=null;S.screen='friends';S.sheet=null;U.fresh.check();},
       // The refresh button on a version clash: really fetch the newest page, then go back to the room.

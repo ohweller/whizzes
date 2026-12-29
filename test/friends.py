@@ -37,7 +37,7 @@ def step1(p):
             try:e.click(timeout=1500)
             except Exception:pass
             return sel
-    for q in ('[data-a^="hiredo:"]','[data-a=hspeek]','.hbtn[data-a^="hire:"]'):
+    for q in ('[data-a^="hiredo:"]','[data-a=hspower]','.hbtn[data-a^="hire:"]'):
         e=p.query_selector(q)
         if e and e.is_visible():
             HS.append(q);p.wait_for_timeout(310);e.click(timeout=1500);return q
@@ -83,5 +83,5 @@ if __name__=='__main__':
                 try:tap(ps[i],'menu',2500);ps[i].wait_for_timeout(400);shot(ps[i],f'menu{i}');ps[i].click('.sheet .close',timeout=2500)
                 except Exception as e:print('menu skipped')
             S=play(ps,lambda S:all(s.get('ph')=='over' for s in S),400,shots=True);print('game over on every phone',round(time.time()-t),'s',S)
-            print('scores agree',len({p.evaluate("JSON.stringify(__whizz.S().g.players.map(p=>p.pts))") for p in ps})==1);print('errors',errs,'springs taps',len(HS))
+            print('scores agree',len({p.evaluate("JSON.stringify(__whizz.S().g.players.map(p=>p.pts))") for p in ps})==1);print('errors',errs,'essence taps',len(HS))
     finally:sig.kill()

@@ -2,8 +2,8 @@
 // what everyone has bought, but never the order of a bag.
 import {TRACK,BOOKS,UNLOCK,TUBES} from './data.js';
 import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';import {closer,canClose} from './closer.js';
-import {RATING,potBonus,chipBonus,thriftBonus,extraMove} from './springbots.js';import {NUM} from './springs.js';
-import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden} from './engine.js';
+import {RATING,potBonus,chipBonus,thriftBonus,extraMove,pickSpace} from './essencebots.js';
+import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden,twinsOk,secondOff} from './engine.js';
 // Lists the levels. The level:style names and the names from earlier versions are in here too, so every
 // Object.hasOwn(LEVELS,bot) check accepts them, but they stay out of Object.keys and Object.entries.
 export const LEVELS={},STYLES=STYLE_BLOCKS;export {DEFAULT};
@@ -26,7 +26,7 @@ function endBonus(g,p,extra){let v=0;const pot=p.pot.map(acts);if(extra&&!spilli
   if(book(g,'p')===6)pot.forEach((c,i)=>{if(c[0]==='p'&&pot[i+1])v+=val(pot[i+1]);});
   if(has(g,'daredevil')){const w=pot.filter(c=>c[0]==='w').reduce((a,c)=>a+val(c),0);if(w===6||w===7)v+=2;}
   return v;}
-const hot=(g,p,c,boom)=>g.cfg.springs?potBonus(g,p,c,boom):0; // the Hot Springs trail and the neighbor
+const hot=(g,p,c,boom)=>g.cfg.essence?potBonus(g,p,c,boom):0; // the essence step and the neighbor
 export function drawGain(g,p,extra=()=>0){ // average change in worth from one more draw, with every chip left in the bag equally likely
   const n=p.bag.length;if(!n)return -1;const stay=worth(g,p,p.pos,false)+endBonus(g,p)+extra(p.pos,false)+hot(g,p);let s=0;
   const cnt={};for(const c of p.bag)cnt[c]=(cnt[c]||0)+1;
@@ -41,11 +41,11 @@ const chipV=(g,c)=>{ // rough worth of owning a chip, by rule version
   const B={o:{1:.75,2:v===6?6.6:.75},k:{1:1.9,2:2.1,5:2.5,6:2.3},g:{1:.9+.62*v,2:1+.8*v,3:.6+.85*v,4:.8+.68*v,5:.7+.7*v,6:1.1+.62*v},b:{1:.5+1.15*v,2:.7+.95*v,3:1+.72*v,4:.6+.95*v,5:.4+.95*v,6:1+.8*v},r:{1:.4+1.0*v,2:.9+.8*v,3:.7+.95*v,4:1.1+.85*v,5:.8+.88*v,6:.9+.85*v},y:{1:1.7+.8*v,2:1.6+.75*v,3:1.7+.75*v,4:1.6+.8*v,5:2.3+.8*v,6:1.7+.8*v},p:{1:1.9,2:2.6,3:1.8,4:2,5:2.1,6:3.7},t:{1:2.1,2:2.8,3:4.2,4:2.2,5:3.8}}[k][b];
   return (B+.25)*(.35+.11*L);};
 // Every basket the player could buy. The list is already limited to chips on sale, so only colours and coins need checking.
-function baskets(g,p,money=p.coins,most){const twins=most===undefined&&p.power==='twins'?1:0;most??=maxBuy(g);const l=shopList(g).filter(x=>x.open&&x.left&&x.price<=money),r=[[]];
-  const go=(i,basket,coins)=>{for(let j=i;j<l.length;j++){const{c,price}=l[j];const again=basket.some(x=>x[0]===c[0]);if(price-(again&&twins?NUM.twinsOff:0)>coins||again&&(!twins||new Set(basket.map(x=>x[0])).size<basket.length||basket.includes(c)&&l[j].left<2))continue;const n=[...basket,c];r.push(n);if(n.length<most)go(twins?j:j+1,n,coins-price+(again?NUM.twinsOff:0));}};
+function baskets(g,p,money=p.coins,most){const twins=most===undefined&&twinsOk(g,p),off=twins?secondOff(g,p):0;most??=maxBuy(g);const l=shopList(g).filter(x=>x.open&&x.left&&x.price<=money),r=[[]];
+  const go=(i,basket,coins)=>{for(let j=i;j<l.length;j++){const{c,price}=l[j];const again=basket.some(x=>x[0]===c[0]);if(price-(again?off:0)>coins||again&&(!twins||new Set(basket.map(x=>x[0])).size<basket.length||basket.includes(c)&&l[j].left<2))continue;const n=[...basket,c];r.push(n);if(n.length<most)go(twins?j:j+1,n,coins-price+(again?off:0));}};
   go(0,[],money);return r;}
 // ---- watching the rivals
-const ownBag=p=>[...p.bag,...(p.stash?[p.stash]:[]),...p.pot.map(x=>x.c),...p.aside,...(p.bowl||[]),...(p.hold||[]),...(p.next||[])],count=(p,k)=>ownBag(p).filter(c=>c[0]===k).length;
+const ownBag=p=>[...p.bag,...(p.away||[]),...(p.stash?[p.stash]:[]),...p.pot.map(x=>x.c),...p.aside,...(p.bowl||[]),...(p.hold||[]),...(p.next||[])],count=(p,k)=>ownBag(p).filter(c=>c[0]===k).length;
 // My blacks against each neighbour's: 0 behind both, 1 level with one, 2 ahead of one, 3 level with both, 4 ahead of one and level with one, 5 ahead of both.
 function blackStand(g,p){const P=g.players,n=P.length,m=count(p,'k'),q=[1,n-1].map(d=>count(P[(p.id+d)%n],'k')),a=q.filter(x=>m>x).length,e=q.filter(x=>m===x).length;
   return[Math.min(2,m),a===2?5:a?(e?4:2):e===2?3:e];}
@@ -115,15 +115,15 @@ function wants(g,p,lv){
   return c=>{let v=mix===0?chipV(g,c):mix===1?learned(c):chipV(g,c)**(1-mix)*learned(c)**mix;v*=(st.likes[c[0]]??1)*(st.likes[c[1]]??1);
     for(const q of st.pairs)if(q.buy===c[0]&&(!q.version||q.version===book(g,c[0]))&&(own[q.own]||0)>=q.atLeast)v*=q.times;return v;};
 }
-function shop(g,p,lv,rand,money,most,full){const b=baskets(g,p,money,most),L=planOf(g,lv),want=L?planWants(g,p,lv,L):wants(g,p,lv),two=L?L.two[shopNo(g)]:1,worthOf={},hs=!!g.cfg.springs;let bv=-1,bc=[];
-  // Hot Springs: the rest is counted in points, so bring it to the same scale by way of a pumpkin.
+function shop(g,p,lv,rand,money,most,full){const b=baskets(g,p,money,most),L=planOf(g,lv),want=L?planWants(g,p,lv,L):wants(g,p,lv),two=L?L.two[shopNo(g)]:1,worthOf={},hs=!!g.cfg.essence;let bv=-1,bc=[];
+  // Essence: the rest is counted in points, so bring it to the same scale by way of a pumpkin.
   const scale=hs?want('o1')/Math.max(.1,chipV(g,'o1')):1;for(const x of shopList(g))worthOf[x.c]=want(x.c)+(hs?chipBonus(g,p,x.c)*scale:0);
   for(const c of b){const v=c.reduce((a,x)=>a+worthOf[x]*(1+lv.slips*(rand()-.5)),0)*(c.length>1?two:1)+(hs&&most===undefined?thriftBonus(g,p,c)*scale:0);if(v>bv){bv=v;bc=c;}}return full?{v:bv/scale,worth:c=>worthOf[c]/scale}:bc;}
 // A held chip is best used at once, while the flask can still take back a white. One that would fizzle waits: it has to be used in the end anyway.
 const useNow=(g,p)=>(p.hold||[]).findIndex(c=>!wouldFizzle(g,p,c));
-// The usual move, with the Hot Springs extras first when they are in the game.
+// The usual move, with the Essence extras first when they are in the game.
 export function decide(g,i,rand=Math.random,level){
-  const p=g.players[i],q=p?.asks[0];if(!g.cfg.springs||q)return usual(g,i,rand,level);
+  const p=g.players[i],q=p?.asks[0];if(!g.cfg.essence||q)return usual(g,i,rand,level);
   if(g.phase==='draw'?p.st!=='draw'||p.ready:g.phase==='shop'?p.cart:g.phase==='gems'?p.rdone:true)return usual(g,i,rand,level);
   const m=g.phase==='draw'?usual(g,i,rand,level):null,lv={...levelOf(level||p.bot),slips:0};let one;
   const x=m&&!['draw','stop'].includes(m.t)?null:extraMove(g,p,{stops:m?.t==='stop',value:c=>(one??=shop(g,p,lv,rand,999,undefined,true)).worth(c)||0,basket:money=>shop(g,p,lv,rand,money,undefined,true).v});
@@ -134,7 +134,8 @@ function usual(g,i,rand=Math.random,level){
   const chipW=c=>L?planWorth(g,L,c):chipV(g,c);
   if(q){const A=v=>({t:'answer',id:q.id,v});
     switch(q.k){
-      case'near':return A(RATING[q.opts[0]]+(rand()-.5)*12>RATING[q.opts[1]]?q.opts[0]:q.opts[1]); // they are close to even, so a little chance keeps the table varied
+      case'near':{let b=null,bv=-99;for(const k of q.opts){const v=RATING[k]+(rand()-.5)*12;if(v>bv){bv=v;b=k;}}return A(b);} // they are close to even, so a little chance keeps the table varied
+      case'ess':return A(pickSpace(g,p,q.opts));
       case'event':{const o=q.opts;if(q.ev==='bets')return A(String(Math.max(0,Math.min(o.length-1,Math.round(g.players.length*.3+rand()-.5)))));if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
       case'peek':{let best=null,bv=0;const pw=L?L.peekWhite:1.6,pc=L?L.peekColor:1;q.chips.forEach((c,j)=>{const f=wouldFizzle(g,p,c);if(f)return;let v=moveOf(g,p,c)-(c[0]==='w'?val(c)*pw:0)+(c[0]!=='w'?pc:0);if(v>bv){bv=v;best=j;}});return A(best);}
       case'putback':return A(true);
