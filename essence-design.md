@@ -12,4 +12,4 @@ All numbers and rule texts: src/essence.js. People: src/people.js only. Rules: s
 - peek: no shaking until the chip is drawn.
 - Essence counts a shielded fizzle as a fizzle.
 - Helpers after the scores (tow, band, photo) are used at the stall, or on the ruby page when there was no stall.
-- No Locoweed version here mentions essence, so none was changed.
+- Locoweed 6 (11 coins, only with Essence on): moves 1, and each one in the pot is 1 more space on top of the color. Turning Essence off turns it off too. Surprise me picks a locoweed version, or none, only with Essence on.

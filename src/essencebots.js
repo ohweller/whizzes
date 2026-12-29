@@ -1,7 +1,7 @@
 // How the computer players use the Essence expansion. Like bots.js, only with what a person at the table could know.
 import {PRIZES,TOP_SPACE,NUM,HELPERS,POWERS,costOf} from './essence.js';
 import {TRACK} from './data.js';
-import {val,isFinal,fizzleChance,wouldFizzle,heat,helpNow,nearNow,spilling,whiteSum,lastPlaced,tradeable,price,thriftPays,thriftPts,moveOf,besides,colorsIn} from './engine.js';
+import {val,isFinal,fizzleChance,wouldFizzle,heat,helpNow,nearNow,spilling,whiteSum,lastPlaced,tradeable,price,thriftPays,thriftPts,moveOf,besides,colorsIn,locoSpaces} from './engine.js';
 const left=g=>g.cfg.rounds-g.round,ruby=g=>isFinal(g)?.5:.55+.07*left(g),startStep=g=>.3*left(g)+.1,pumpkin=g=>.35+.11*left(g),spaceWorth=g=>.3+(isFinal(g)?.1:.5*Math.min(.62,.22+.05*left(g)));
 // Which neighbor to take: the share of games in 100 that each one wins, from tools/essence.mjs.
 export const RATING={tidy6:24,edge:23,twins:26,peek:27,thrift:25,collect:27,climber:26,scrap:24};
@@ -15,13 +15,13 @@ export function spaceValue(g,pot,n,boom){const k=pot.power;if(isFinal(g))return 
   if(k==='thrift'&&n>=NUM.thriftFrom)v+=.8*(ruby(g)+(n>=NUM.thriftMore?NUM.thriftPts:0));
   if(k==='twins')v+=n>=NUM.twinsMore?1.2:n>=NUM.twinsFrom?.6:0;return v;}
 // What this pot would earn in the essence step if it ended here with one more chip c. boom: that chip fizzles the pot. Neighbors still drawing fizzle about 1 time in 3.
-export function potBonus(g,p,c,boom=false){const q=c?{...p,boom,pot:[...p.pot,{c}]}:p,base=colorsIn(q).length+(whiteSum(q)===7?1:0)+(p.more||0);let ways=[1];
+export function potBonus(g,p,c,boom=false){const q=c?{...p,boom,pot:[...p.pot,{c}]}:p,base=colorsIn(q).length+locoSpaces(g,q)+(whiteSum(q)===7?1:0)+(p.more||0);let ways=[1];
   if(g.phase==='draw')for(const o of besides(g,p)){const f=o.boom?1:o.st==='draw'?.33:0,w=Array(ways.length+1).fill(0);ways.forEach((x,i)=>{w[i]+=x*(1-f);w[i+1]+=x*f;});ways=w;}
   let v=0;ways.forEach((x,i)=>{if(x)v+=x*spaceValue(g,q,Math.min(TOP_SPACE,base+i),boom);});
   return v+NUM.edgePts*((p.edge||0)+(c&&!boom&&p.dare?1:0));}
 const owned=p=>[...p.bag,...p.pot.map(x=>x.c),...p.aside,...(p.bowl||[]),...(p.hold||[]),...(p.next||[]),...(p.stash?[p.stash]:[]),...p.away];
 // Extra worth, in points, of buying one more chip: a color that may be missing from the pot, and a second one for the collector.
-export function chipBonus(g,p,c){const own=owned(p).filter(x=>x[0]===c[0]).length,L=left(g),per=.3*(L-1)+1;let v=[.5,.17,.05][own]*per||0;
+export function chipBonus(g,p,c){const own=owned(p).filter(x=>x[0]===c[0]).length,L=left(g),per=.3*(L-1)+1;let v=[.5,.17,.05][own]*per||0;if(c[0]==='t'&&g.cfg.books.t===6)v+=.5*per; // each locoweed 6 that comes out is one more space
   if(p.power==='collect')v+=NUM.collectPts*(L-1)*([.08,.3,.15,.05][own]||0);return v;}
 export const thriftBonus=(g,p,cart)=>thriftPays(g,p,cart)?thriftPts(p)+NUM.thriftRuby*ruby(g):0;
 const act=(k,c)=>({t:'help',k,...(c&&{c})}),near={t:'near'};

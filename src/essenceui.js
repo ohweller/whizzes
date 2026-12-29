@@ -16,8 +16,8 @@ export function essenceUI(U){const{S,esc,btn,ic,chip,star,gem,plural,cname,sheet
   const prize=z=>!z?'<span class="nil">0</span>':z.tail?tails(z.tail):star(z.pts);
   const spaces=at=>`<ol class="espaces">${PRIZES.map((z,i)=>i?`<li class="${i===at?'at':i<at?'on':''}"><small>${i}</small>${prize(z)}</li>`:'').join('')}</ol>`;
   // Everything that moved the essence, piece by piece.
-  const count=e=>`<span class="ecount">${e.colors.map(k=>chip(k,24)).join('')}${e.seven?'<i class="e7">Exactly 7 whites</i>':''}${e.fizz?`<i class="ef">Next to a fizzle${e.fizz>1?' x2':''}</i>`:''}${e.more?`<i>${HELPERS.guide.t} +${e.more}</i>`:''}${e.colors.length+e.seven+e.fizz+e.more?'':'<i>No colors</i>'}</span>`;
-  const how=e=>`<ul class="ehow"><li><span>Colors, not white</span><span>${e.colors.map(k=>chip(k,24)).join('')}</span><b>+${e.colors.length}</b></li><li><span>Whites at exactly 7</span><b>+${e.seven}</b></li><li><span>Neighbors who fizzled</span><b>+${e.fizz}</b></li>${e.more?`<li><span>${HELPERS.guide.t}</span><b>+${e.more}</b></li>`:''}</ul>`;
+  const count=e=>`<span class="ecount">${e.colors.map(k=>chip(k,24)).join('')}${e.loco?`<i class="el6">Locoweed +${e.loco}</i>`:''}${e.seven?'<i class="e7">Exactly 7 whites</i>':''}${e.fizz?`<i class="ef">Next to a fizzle${e.fizz>1?' x2':''}</i>`:''}${e.more?`<i>${HELPERS.guide.t} +${e.more}</i>`:''}${e.colors.length+e.seven+e.fizz+e.more?'':'<i>No colors</i>'}</span>`;
+  const how=e=>`<ul class="ehow"><li><span>Colors, not white</span><span>${e.colors.map(k=>chip(k,24)).join('')}</span><b>+${e.colors.length}</b></li>${e.loco?`<li><span>Each locoweed</span><b>+${e.loco}</b></li>`:''}<li><span>Whites at exactly 7</span><b>+${e.seven}</b></li><li><span>Neighbors who fizzled</span><b>+${e.fizz}</b></li>${e.more?`<li><span>${HELPERS.guide.t}</span><b>+${e.more}</b></li>`:''}</ul>`;
   /* the neighbors */
   const card=(k,z=64)=>{const q=personFor(k);return`<div class="ncard">${pic(k,z)}<div><b>${esc(q.name)}</b><small>${esc(q.line)}</small><p>${POWERS[k].d}</p></div></div>`;};
   const faceOf=(p,z=20)=>p.power?pic(p.power,z,'mini'):'';
@@ -51,7 +51,7 @@ export function essenceUI(U){const{S,esc,btn,ic,chip,star,gem,plural,cname,sheet
   const NAMES={near:e=>personFor(e.pow).name,help:e=>HELPERS[e.h].t},towText=e=>e.h==='tow'?`${NUM.tow} further next round`:'';
   const pay=e=>`${e.pts?star(e.pts):''}${e.ruby?gem(e.ruby):''}${e.tail?tails(e.tail):''}`;
   const say=(k,y)=>k==='ess'?y.got.map(e=>`${count(e)}<b class="eat">${e.at<e.n?`${e.n}, down to ${e.at}`:`Space ${e.at}`}</b>${e.pay?`<span class="hsay">${pic(y.p.power,22,'mini')}${star(e.pay)}</span>`:''}`).join(''):y.got.filter(e=>NAMES[e.k]).map(e=>`<span class="hsay">${e.k==='near'?pic(e.pow,26,'mini'):hic(e.h)}<small>${e.k==='help'?NAMES.help(e)+(towText(e)?': '+towText(e):''):esc(NAMES.near(e))}</small></span>`).join('');
-  const why=()=>`<p class="ewhy"><span>1 for each color</span><span>1 for exactly 7 whites</span><span>1 for each neighbor who fizzled</span></p>`;
+  const why=()=>`<p class="ewhy"><span>1 for each color</span>${S.g.cfg.books.t===6?'<span>1 more for each locoweed</span>':''}<span>1 for exactly 7 whites</span><span>1 for each neighbor who fizzled</span></p>`;
   const line=e=>{const n=[e.pts?plural(e.pts,'point'):'',e.ruby?plural(e.ruby,'ruby'):'',e.tail?'a rat tail':''].filter(Boolean).join(', ');
     return e.k==='ess'?[`Essence ${e.at}`,n||'no prize']:e.k==='near'?[esc(NAMES.near(e)),n]:e.k==='help'&&(n||e.late)?[NAMES.help(e),n||towText(e)||'used']:null;};
   return{on,strip,ask,askSpace,info,about,hireSheet,stall,rubyRows,faceOf,pay,say,why,line,useBtn,powerBtn,ready,nextUp,card,pic};}

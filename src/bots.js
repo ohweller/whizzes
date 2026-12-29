@@ -38,7 +38,7 @@ export function drawGain(g,p,extra=()=>0){ // average change in worth from one m
   return s/n-stay;}
 const chipV=(g,c)=>{ // rough worth of owning a chip, by rule version
   const k=c[0],v=val(c),b=book(g,k),L=left(g);
-  const B={o:{1:.75,2:v===6?6.6:.75},k:{1:1.9,2:2.1,5:2.5,6:2.3},g:{1:.9+.62*v,2:1+.8*v,3:.6+.85*v,4:.8+.68*v,5:.7+.7*v,6:1.1+.62*v},b:{1:.5+1.15*v,2:.7+.95*v,3:1+.72*v,4:.6+.95*v,5:.4+.95*v,6:1+.8*v},r:{1:.4+1.0*v,2:.9+.8*v,3:.7+.95*v,4:1.1+.85*v,5:.8+.88*v,6:.9+.85*v},y:{1:1.7+.8*v,2:1.6+.75*v,3:1.7+.75*v,4:1.6+.8*v,5:2.3+.8*v,6:1.7+.8*v},p:{1:1.9,2:2.6,3:1.8,4:2,5:2.1,6:3.7},t:{1:2.1,2:2.8,3:4.2,4:2.2,5:3.8}}[k][b];
+  const B={o:{1:.75,2:v===6?6.6:.75},k:{1:1.9,2:2.1,5:2.5,6:2.3},g:{1:.9+.62*v,2:1+.8*v,3:.6+.85*v,4:.8+.68*v,5:.7+.7*v,6:1.1+.62*v},b:{1:.5+1.15*v,2:.7+.95*v,3:1+.72*v,4:.6+.95*v,5:.4+.95*v,6:1+.8*v},r:{1:.4+1.0*v,2:.9+.8*v,3:.7+.95*v,4:1.1+.85*v,5:.8+.88*v,6:.9+.85*v},y:{1:1.7+.8*v,2:1.6+.75*v,3:1.7+.75*v,4:1.6+.8*v,5:2.3+.8*v,6:1.7+.8*v},p:{1:1.9,2:2.6,3:1.8,4:2,5:2.1,6:3.7},t:{1:2.1,2:2.8,3:4.2,4:2.2,5:3.8,6:.75}}[k][b];
   return (B+.25)*(.35+.11*L);};
 // Every basket the player could buy. The list is already limited to chips on sale, so only colours and coins need checking.
 function baskets(g,p,money=p.coins,most){const twins=most===undefined&&twinsOk(g,p),off=twins?secondOff(g,p):0;most??=maxBuy(g);const l=shopList(g).filter(x=>x.open&&x.left&&x.price<=money),r=[[]];

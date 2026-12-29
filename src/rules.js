@@ -116,6 +116,7 @@ export const RULES=[
     '3 neighbors come out each game. At the start everyone picks 1 of them. Several people can pick the same one.',
     'When everyone has finished drawing, and before the bonus die, your essence goes up from 0. Everybody counts, fizzled or not.',
     'It goes up 1 for each different color in your pot. White does not count. Locoweed does, and so do chips in the big pot. Chips set aside do not.',
+    'One version of locoweed is only there with Essence on: every locoweed in your pot is 1 more space, on top of the color. Two of them are 3 spaces.',
     'It goes up 1 more if your whites add up to exactly 7.',
     'It goes up 1 more for each player right next to you whose pot fizzled. With 2 players that is 1 at most, otherwise 2.',
     'The flask stops at space 10.',

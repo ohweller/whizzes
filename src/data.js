@@ -19,12 +19,14 @@ export function supplyFor(n,cfg={}){
   return s;
 }
 export const MAX_PLAYERS = 5;
+// Locoweed 6 works in the Essence step, so it is only offered when Essence is on.
+export const locoVersions=essence=>essence?6:5;
 export const START_BAG = ['w1','w1','w1','w1','w2','w2','w3','o1','g1'];
 export const COLOURS = { // chips go by their colour, except pumpkins (orange) and locoweed (blue-green)
   w:{colour:'White'}, o:{colour:'Pumpkin'}, g:{colour:'Green'}, b:{colour:'Blue'}, r:{colour:'Red'}, y:{colour:'Yellow'}, p:{colour:'Purple'}, k:{colour:'Black'}, t:{colour:'Locoweed'} };
 export const BUYABLE = ['o','g','b','r','y','p','k'];
 export const VARIED = ['g','b','r','y','p'];
-export const VERSIONS = {g:6,b:6,r:6,y:6,p:6,t:5}; // how many versions each colour has. Black: its usual rule, or 5 or 6. Locoweed: 0 is off
+export const VERSIONS = {g:6,b:6,r:6,y:6,p:6,t:6}; // how many versions each colour has. Black: its usual rule, or 5 or 6. Locoweed: 0 is off, and 6 needs Essence
 export const UNLOCK = {y:2,p:3};
 // when: 'draw' = happens as you draw, 'end' = happens after everyone stops
 export const BOOKS = {
@@ -69,7 +71,8 @@ export const BOOKS = {
      2:{price:{1:10},when:'draw',short:'Copies your last colored chip.',long:'It becomes a copy of the last chip in your pot that is not white, with the same number and power. Nothing to copy? It just moves 1.',eg:'Blue 2, white 1, then locoweed: it acts as a blue 2.'},
      3:{price:{1:16},when:'draw',short:'Moves 1 for each color in your pot.',long:'Count the different colors in your pot, with locoweed included and white left out. Move that many.',eg:'Pumpkin, red and blue in the pot: locoweed moves 4.'},
      4:{price:{1:10},when:'draw',short:'Put a colored chip back in your bag.',long:'Moves 1. Then you may put one other chip that is not white from your pot back in your bag, to draw again. You keep the distance.',eg:'Put your red 4 back and hope to draw it again.'},
-     5:{price:{1:12},when:'draw',short:'Moves as far as your whites add up to.',long:'Add up the white numbers in your pot and move that many. With no whites yet, it moves 1.',eg:'Whites at 6: locoweed moves 6.'}}
+     5:{price:{1:12},when:'draw',short:'Moves as far as your whites add up to.',long:'Add up the white numbers in your pot and move that many. With no whites yet, it moves 1.',eg:'Whites at 6: locoweed moves 6.'},
+     6:{price:{1:11},when:'end',short:'More essence for each one in your pot.',long:'Moves 1. In the Essence step, each locoweed in your pot is 1 more space. Locoweed also counts as a color, so the first one is worth 2 spaces.',eg:'Two locoweeds in the pot: 3 spaces.'}}
 };
 export const SET_NAMES = {1:'First Fair',2:'Second Helping',3:'High Hopes',4:'Grand Whizz',5:'Fifth Wonder',6:'Sixth Sense'};
 // Extra rules, all off unless chosen. Each key is a switch in the game's cfg.

@@ -35,8 +35,10 @@ export const hasPower=(p,k)=>p.power===k;
 const inPot=p=>[...p.pot.map(x=>x.c),...(p.bowl||[])];
 export const colorsIn=p=>[...new Set(inPot(p).map(c=>c[0]))].filter(k=>k!=='w');
 export const besides=(g,p)=>{const n=table(g);return[...new Set([(p.id+1)%n,(p.id+n-1)%n])].filter(i=>i!==p.id).map(i=>g.players[i]);};
+// Locoweed 6: every one in the pot is a space of its own, on top of the color.
+export const locoSpaces=(g,p)=>g.cfg.books.t===6?inPot(p).filter(c=>c[0]==='t').length:0;
 // How far the essence gets: colors, whites at exactly 7, neighbors who fizzled, and the guide.
-export function essenceOf(g,p){const e={colors:colorsIn(p),seven:whiteSum(p)===7?1:0,fizz:besides(g,p).filter(q=>q.boom).length,more:p.more||0};e.n=Math.min(TOP_SPACE,e.colors.length+e.seven+e.fizz+e.more);return e;}
+export function essenceOf(g,p){const e={colors:colorsIn(p),seven:whiteSum(p)===7?1:0,fizz:besides(g,p).filter(q=>q.boom).length,more:p.more||0,loco:locoSpaces(g,p)};e.n=Math.min(TOP_SPACE,e.colors.length+e.loco+e.seven+e.fizz+e.more);return e;}
 // The lower spaces worth offering: a rat tail in place of nothing, or of a single point.
 export const lowerSpace=n=>[2,4,6].includes(n)?n-1:[7,8].includes(n)?5:null;
 // What a neighbor who pays at once gives for this space.

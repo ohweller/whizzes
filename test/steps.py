@@ -5,7 +5,7 @@ import sys,os,json
 from playwright.sync_api import sync_playwright
 N=int((sys.argv+['120'])[1]);SEED=int((sys.argv+['','1'])[2]) if len(sys.argv)>2 else 1;errs=[]
 JS=r'''([seed,exp,hot])=>{let z=seed;const R=n=>{z=(z*48271)%2147483647;return z%n;},pick=a=>a[R(a.length)],E=__whizz.E,S=__whizz.S(),bad=[],seen={};
- const top=exp?6:4,books={};for(const k of 'gbryp')books[k]=1+R(top);if(exp){if(R(2))books.k=5+R(2);if(R(2))books.t=1+R(5);}
+ const top=exp?6:4,books={};for(const k of 'gbryp')books[k]=1+R(top);if(exp){if(R(2))books.k=5+R(2);if(R(2))books.t=1+R(hot?6:5);}
  const n=2+R(4),g=E.newGame({seed,rounds:3,books,tubes:!!R(2),big:exp&&!!R(2),overflow:!!R(2),events:true,essence:hot,twists:{finale:!R(3),rich:!R(3)},players:Array.from({length:n},(_,i)=>({name:'P'+i,bot:i?'medium':null}))});
  if(R(2))g.deck=['raccoon','bets','stampede','rainbow'].sort(()=>R(2)-.5).concat();
  for(const p of g.players){if(R(2))p.start=R(45);p.pts=R(9);p.tube=R(12);for(const c of['g1','g2','p1','p1','b1','k1','k1','r1','y1',...(exp?['t1']:[])])if(g.supply[c]>0&&R(2)){g.supply[c]--;p.bag.push(c);}p.bag.sort(()=>R(2)-.5);}

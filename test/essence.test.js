@@ -1,7 +1,7 @@
 // Essence and neighbors. Every power and helper text is pinned to a scenario: if the words change, play it through again and copy in the new code.
 import test from 'node:test';import A from 'node:assert/strict';import {createHash} from 'node:crypto';
-import * as E from '../src/engine.js';import {decide,LEVELS} from '../src/bots.js';import {soundGame} from '../src/room.js';import {supplyFor,mend} from '../src/data.js';
-import {PRIZES,TOP_SPACE,NUM,POWERS,POWER_KEYS,HELPERS,HELPER_KEYS} from '../src/essence.js';import {PEOPLE} from '../src/people.js';import {portrait} from '../src/faces.js';import {RULES} from '../src/rules.js';import {RATING} from '../src/essencebots.js';
+import * as E from '../src/engine.js';import {decide,LEVELS} from '../src/bots.js';import {soundGame} from '../src/room.js';import {supplyFor,mend,BOOKS,VERSIONS,locoVersions} from '../src/data.js';
+import {PRIZES,TOP_SPACE,NUM,POWERS,POWER_KEYS,HELPERS,HELPER_KEYS} from '../src/essence.js';import {PEOPLE} from '../src/people.js';import {portrait} from '../src/faces.js';import {RULES} from '../src/rules.js';import {RATING,chipBonus,potBonus} from '../src/essencebots.js';
 const code=s=>{let h=5381;for(const c of s)h=(Math.imul(h,33)^c.codePointAt(0))>>>0;return h.toString(36);};
 const ok=r=>A.ok(r.ok,r.err),no=r=>A.ok(!r.ok);
 // A game where P0 has this power and this much essence to spend, the others have one that needs no taps, and these helpers are in play.
@@ -24,6 +24,15 @@ test('1 for each color, not white, however many chips; big pot chips count, chip
   const c=(hand,f)=>{const g=mk();run(g,0,hand);f?.(g.players[0],g);return E.essenceOf(g,g.players[0]);};
   A.equal(c([]).n,0);A.equal(c(['w1','w2']).n,0);A.deepEqual(c(['o1','o1','g1','g4']).colors,['o','g']);A.equal(c(['o1','g1','r1','y1','k1','p1']).n,6);
   A.equal(c(['o1'],p=>p.bowl=['g1','w1','o1']).n,2);A.equal(c(['o1'],p=>p.aside=['r1']).n,1);A.deepEqual(c(['o1'],p=>p.pot.push({c:'t1',as:'o1',at:2,from:1})).colors,['o','t']);});
+test('locoweed 6: moves 1, and each one is a space on top of the color; only this version, only in the pot',()=>{A.equal(code(BOOKS.t[6].long+BOOKS.t[6].short),'4qhy7r','The words changed. Play it through again, then copy in the new code.');A.deepEqual(BOOKS.t[6].price,{1:11});
+  const c=(hand,t=6,f)=>{const g=mk('scrap',[],{books:{t}});run(g,0,hand);f?.(g.players[0]);return[E.essenceOf(g,g.players[0]).n,g.players[0].pos];};
+  A.deepEqual(c(['t1']),[2,1]);A.deepEqual(c(['t1','t1']),[3,2]);A.equal(c(['t1','t1','o1','g1'])[0],5);A.equal(c(['t1','t1','o1'],3)[0],2);A.equal(c(['o1'],6,p=>p.bowl=['t1'])[0],3);A.equal(c(['o1'],6,p=>p.aside=['t1'])[0],1);A.equal(c(Array(12).fill('t1'))[0],10);
+  const g=mk('scrap',[],{books:{t:6}});run(g,0,['t1','t1']);stay(g);A.deepEqual([ess(g).at,ess(g).loco,ess(g).tail],[3,2,1]);const l=last([['t1','t1'],[]],'scrap',{books:{t:6}});A.equal(ess(l).pts,3);
+  shop(g,11);for(const p of g.players)A.equal(E.cartError(g,p,['t1']),null);g.players[0].coins=10;A.ok(E.cartError(g,g.players[0],['t1']));});
+test('locoweed 6 is offered and accepted only with Essence on',()=>{A.deepEqual([locoVersions(true),locoVersions(false),VERSIONS.t],[6,5,6]);const g=mk('scrap',[],{books:{t:6}});A.ok(soundGame(g));const h=E.newGame({seed:1,books:{t:6},players:[{name:'A'},{name:'B'}]});A.ok(!soundGame(h));h.cfg.books.t=5;A.ok(soundGame(h));});
+test('bots value locoweed 6 by the essence it brings, at every level, and Medium buys some',()=>{const g=mk('scrap',[],{books:{t:6}}),h=mk('scrap',[],{books:{t:5}}),p=g.players[0];A.ok(chipBonus(g,p,'t1')>chipBonus(h,h.players[0],'t1')*1.5);p.bag.push('t1','t1','t1');A.ok(chipBonus(g,p,'t1')>.5,'a fourth one still brings a space');
+  A.ok(potBonus(g,{...p,pot:[{c:'t1'},{c:'t1'}]})>potBonus(h,{...p,pot:[{c:'t1'},{c:'t1'}]}));
+  for(const bot of Object.keys(LEVELS)){let n=0;for(let s=1;s<=8;s++){const g=E.newGame({seed:s,essence:true,events:false,books:{t:6},players:[0,1,2].map(i=>({name:'P'+i,bot}))});while(g.phase!=='over'){const i=E.waitingOn(g)[0],a=decide(g,i,()=>.5);if(a.t==='buy')n+=a.cart.filter(c=>c==='t1').length;ok(E.act(g,i,a));}}A.ok(n<100,bot+' bought '+n);if(bot==='medium')A.ok(n>0);}});
 test('whites at exactly 7, not 6 and not 8, big pot whites too',()=>{for(const[h,v]of[[['w3','w3'],0],[['w3','w3','w1'],1],[['w3','w3','w2'],0]]){const g=mk();run(g,0,h);A.equal(E.essenceOf(g,g.players[0]).seven,v,h.join());}const g=mk();run(g,0,['w3','w3']);g.players[0].bowl=['w1'];A.equal(E.essenceOf(g,g.players[0]).seven,1);});
 test('a player right next to you who fizzled: both at most, one in a 2 player game, not the far one',()=>{const B=['w3','w3','w3'],f=(n,who)=>{const g=mk('collect',[],{n});for(const i of who)run(g,i,B);return g.players.map(p=>E.essenceOf(g,p).fizz);};
   A.deepEqual(f(4,[1,3]),[2,0,2,0]);A.deepEqual(f(4,[2]),[0,1,0,1]);A.deepEqual(f(2,[1]),[1,0]);A.deepEqual(f(2,[0,1]),[1,1]);A.deepEqual(f(3,[1,2]),[2,1,1]);A.deepEqual(f(5,[2,3]),[0,1,1,1,1]);});
@@ -74,7 +83,7 @@ test('3 neighbors for everyone to pick from, all at once, the same one for sever
 const play=(o,rand,check)=>{const g=E.newGame(o),total=supplyFor(o.players.length,o);let k=0;while(g.phase!=='over'){A.ok(k++<9000,'never ends');const i=E.waitingOn(g)[0];A.notEqual(i,undefined,'stuck in '+g.phase);const a=decide(g,i,rand);ok(E.act(g,i,a));check?.(g,a);
     if(k%9===0){const c={...g.supply};for(const p of g.players)for(const x of[...p.bag,...p.pot.map(x=>x.c),...p.aside,...p.hold,...p.bowl,...p.next,...(p.stash?[p.stash]:[]),...p.away,...p.asks.filter(q=>q.k==='peek').flatMap(q=>q.chips)])c[x]++;A.deepEqual(c,total);A.ok(soundGame(JSON.parse(JSON.stringify(g))),'a phone would refuse this game: '+g.phase);}}return g;};
 test('whole games: 2 to 5 players, all Sets, tubes, twists, every level',()=>{const used=new Set(),powers=new Set(),lv=Object.keys(LEVELS);
-  for(let m=0;m<160;m++){let s=m*77+5;const rand=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/2**32;},b={};for(const k of'gbryp')b[k]=1+Math.floor(rand()*6);if(m%3===0)b.t=1+m%5;if(m%4===0)b.k=5+m%8/4;
+  for(let m=0;m<160;m++){let s=m*77+5;const rand=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/2**32;},b={};for(const k of'gbryp')b[k]=1+Math.floor(rand()*6);if(m%3===0)b.t=1+m/3%6;if(m%4===0)b.k=5+m%8/4;
     const g=play({seed:m*991,essence:true,rounds:[5,7,9][m%3],books:b,tubes:m%2===0,big:m%5===0,overflow:m%3>0,events:m%4>0,twists:m%7===0?{together:true}:m%7===1?{finale:true,hidden:true,rich:true}:{},players:Array.from({length:2+m%4},(_,i)=>({name:'p'+i,bot:lv[(i+m)%lv.length]}))},rand);
     for(const p of g.players){powers.add(p.power);p.used.forEach(k=>used.add(k));}}
   A.equal(powers.size,8);A.deepEqual([...used].sort(),[...HELPER_KEYS].sort(),'bots use every helper');});

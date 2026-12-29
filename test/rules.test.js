@@ -111,7 +111,7 @@ test('2 to 5 players and black chips',()=>{says('2 to 5 can play. Bots count as 
   A.deepEqual(B([1,1]),[[1,0],[1,0]]);A.deepEqual(B([0,0]),[null,null]);A.deepEqual(B([2,1]),[[1,1],null]);A.deepEqual(B([2,1,2]),[[1,0],null,[1,0]]);A.deepEqual(B([2,1,0,1]),[[1,1],[1,0],null,[1,0]]);A.deepEqual(B([1,1,0,0,0]),[[1,0],[1,0],null,null,null]);
   for(const n of[2,3,4,5])for(const k of[5,6])A.equal(E.book(mk({k},{n}),'k'),k);A.equal(MAX_PLAYERS,5);const s=supplyFor(5,{});for(const c in SUPPLY)A.ok(s[c]>=SUPPLY[c]*1.25&&s[c]<SUPPLY[c]*1.25+1,c);for(const n of[2,3,4])A.deepEqual(supplyFor(n,{}),SUPPLY);});
 // Every rule here, the powers and the helpers are played out in essence.test.js. This keeps the words and that file together.
-test('essence and neighbors',()=>{const T=RULES.find(s=>s.id==='essence').lines;says(...T);A.equal(code(T.join('|')),'gpmfu1','The words changed. Check them against essence.test.js, then copy in the new code.');A.equal(mk().cfg.essence,undefined);});
+test('essence and neighbors',()=>{const T=RULES.find(s=>s.id==='essence').lines;says(...T);A.equal(code(T.join('|')),'1a9rvcx','The words changed. Check them against essence.test.js, then copy in the new code.');A.equal(mk().cfg.essence,undefined);});
 test('bots',()=>{says('Bots play by the same rules as you. They never know which chip comes next.','There are four levels: Easy, Medium, Hard and Expert.');A.deepEqual(Object.values(LEVELS).map(l=>l.t),['Easy','Medium','Hard','Expert']);const g=E.newGame({seed:11,books:{b:1},players:Object.keys(LEVELS).map(b=>({name:b,bot:b}))});for(let k=0;g.phase!=='over'&&k<4000;k++){const w=E.waitingOn(g),i=w[k%w.length],h=structuredClone(g);for(const p of h.players)p.bag.reverse();h.seed=1;const a=decide(g,i,()=>.4);A.deepEqual(decide(h,i,()=>.4),a);ok(E.act(g,i,a));}A.equal(g.phase,'over');});
 /* rooms, on the pretend network */
 const table=(n,seed=1)=>{const W=world(seed),R=[];const add=(id,name)=>{const d=W.device();d.id=id;d.store={};d.events=[];d.open=()=>d.room=new Room({net:d.net,id,name,ver:'t',now:W.now,rand:W.rand,pace:.15,save:(c,s)=>{d.store[c]=JSON.stringify(s);},on:k=>d.events.push(k)});d.open();R.push(d);return d;};
@@ -174,6 +174,7 @@ chipText('t',2,'36npsi',()=>{const g=mk({t:2,b:2});run(g,0,['b2','w1','t1']);A.e
 chipText('t',3,'1l4383p',()=>{A.equal(moved({t:3,r:1,b:3},['o1','r1','b1','w1','t1']),4);A.equal(moved({t:3},['w1','t1']),1);});
 chipText('t',4,'1vq5lrj',()=>{const g=mk({t:4});run(g,0,['w1','r4','t1']);A.deepEqual(P(g).asks[0].opts,['r4']);const b=P(g).pos;N(g,0,'back','r4');A.equal(P(g).pos,b);A.ok(P(g).bag.includes('r4'));const h=mk({t:4});run(h,0,['r4','t1']);N(h,0,'back',null);A.equal(moved({t:4},['w1','t1']),1);});
 chipText('t',5,'1kka0i7',()=>{A.equal(moved({t:5},['w3','w2','w1','t1']),6);A.equal(moved({t:5},['o1','t1']),1);});
+chipText('t',6,'s65acx',()=>{A.equal(moved({t:6},['o1','t1']),1);for(const[h,n]of[[['t1'],2],[['t1','t1'],3]]){const g=E.newGame({seed:7,events:false,essence:true,books:{t:6},players:[0,1,2].map(i=>({name:'P'+i}))});g.players.forEach((p,i)=>N(g,i,'near',p.asks[0].opts[0]));run(g,0,h);A.equal(E.essenceOf(g,P(g)).n,n);}});
 
 /* ==== event texts ==== */
 const EV=(e,f)=>()=>f(withEvent(e));

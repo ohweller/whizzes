@@ -5,13 +5,13 @@
 import {fork} from 'node:child_process';import {fileURLToPath} from 'node:url';
 import * as E from '../src/engine.js';import {decide} from '../src/bots.js';import {POWER_KEYS,HELPER_KEYS,NUM,POWERS} from '../src/essence.js';
 const at=process.argv.slice(2),mode=at[0],opt=(k,d)=>{const i=at.indexOf('--'+k);return i<0?d:at[i+1];};
-const games=+opt('games',4000),bot=opt('bot','medium'),np=+opt('players',4),sets=opt('sets','1,2,3,4,mix').split(','),seed0=+opt('seed',1),J=+opt('jobs',2),only=opt('only'),rounds=+opt('rounds',9),tubes=opt('tubes')==='1';
+const games=+opt('games',4000),bot=opt('bot','medium'),np=+opt('players',4),sets=opt('sets','1,2,3,4,mix').split(','),seed0=+opt('seed',1),J=+opt('jobs',2),only=opt('only'),rounds=+opt('rounds',9),tubes=opt('tubes')==='1',loco=+opt('loco',0);
 if(opt('num'))Object.assign(NUM,JSON.parse(opt('num')));// try other numbers without editing
 const fm=h=>{h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);return(h^(h>>>16))>>>0;};
 if(process.send){const j=+process.env.J,R={},T={rounds:0,fizz:0,pts:0,seats:0,ess:0,essr:0,used:0},hits={};const put=(k,w,p)=>{const x=R[k]||(R[k]=[0,0,0,0]);x[0]++;x[1]+=w;x[2]+=w*w;x[3]+=p;};
   for(const h of (mode==='helpers'?(only?only.split(','):[...HELPER_KEYS,'none']):[null]))for(let m=j;m<games;m+=J){let s=fm(seed0*7919+m*31);const rand=()=>{s=(s+0x9e3779b9)>>>0;return fm(s)/4294967296;};
     const st=sets[m%sets.length],books={};for(const k of'gbryp')books[k]=st==='mix'?1+Math.floor(rand()*6):+st;
-    const g=E.newGame({seed:Math.floor(rand()*2**32),rounds,books,overflow:true,tubes,events:true,essence:mode!=='plain',players:Array.from({length:np},(_,i)=>({name:'B'+i,bot}))});const lucky=Math.floor(m/sets.length)%np;
+    if(loco)books.t=loco;const g=E.newGame({seed:Math.floor(rand()*2**32),rounds,books,overflow:true,tubes,events:true,essence:mode!=='plain',players:Array.from({length:np},(_,i)=>({name:'B'+i,bot}))});const lucky=Math.floor(m/sets.length)%np;
     if(mode!=='plain'){for(const p of g.players){const q=p.asks.find(q=>q.k==='near');E.act(g,p.id,{t:'answer',id:q.id,v:q.opts[0]});}let d=[];for(const p of g.players){if(!d.length)d=[...POWER_KEYS];if(POWERS[p.power].chip){p.bag.splice(p.bag.lastIndexOf(POWERS[p.power].chip),1);g.supply[POWERS[p.power].chip]++;}p.power=d.splice(Math.floor(rand()*d.length),1)[0];if(POWERS[p.power].chip){p.bag.push(POWERS[p.power].chip);g.supply[POWERS[p.power].chip]--;}}
       if(mode==='helpers'){g.helpers=h==='none'?[]:[h];for(const p of g.players)p.used=p.id===lucky||h==='none'?[]:[h];}}
     for(let n=0;g.phase!=='over';n++){const w=E.waitingOn(g),r0=g.round;
