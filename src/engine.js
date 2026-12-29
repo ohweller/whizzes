@@ -44,12 +44,9 @@ function startRound(g){
   flow(g);
 }
 function eventNow(g){
-  const e=g.event,P=g.players,min=Math.min(...P.map(p=>p.pts)),max=Math.max(...P.map(p=>p.pts));
+  const e=g.event,P=g.players,min=Math.min(...P.map(p=>p.pts));
   for(const p of P){
-    if(e==='dip'){const o=['g1','b1','r1'].filter(c=>g.supply[c]);if(o.length){const c=o[rnd(g,table(g),o.length)];give(g,p,c);p.rep.push({k:'gain',chip:c});}}
     if(e==='underdog'&&p.pts===min){p.rubies++;gain(g,p,'o1');}
-    if(e==='refill'){if(p.flask)p.pts++;else p.flask=true;}
-    if(e==='toast'){if(p.pts===max)p.pts++;else p.rubies++;}
     if(e==='raccoon'&&p.bag.length>1)p.stash=p.bag.splice(rnd(g,table(g),p.bag.length),1)[0];
     if(EVENTS[e].ask){
       if(e==='bets'){ask(g,p,{k:'event',ev:e,opts:EVENTS[e].ask.slice(0,P.length+1)});continue;}
@@ -65,7 +62,7 @@ export const limit=(g,p)=>7+(has(g,'calm')?1:0)+(book(g,'y')===3?((n=>n>=3?2:n>=
 // Every white drawn, in order. Whites in the bowl still count.
 const whites=p=>[...p.pot.map(x=>x.c),...(p.bowl||[])].filter(c=>c[0]==='w').map(val);
 export const whiteSum=p=>sum(whites(p));
-export const heat=(g,p)=>{const w=whites(p);return sum(w)-(has(g,'cushion')&&w.length?w[0]:0);};
+export const heat=(g,p)=>sum(whites(p));
 // The overflow bowl: half its total is added to the points the pot is worth.
 export const spilling=(g,p)=>!!g.cfg.overflow&&p.pos>=MAX_POS;
 export const bowlPts=p=>Math.floor(sum((p.bowl||[]).map(val))/2);
@@ -92,7 +89,7 @@ export function moveOf(g,p,c){
   return m;
 }
 // The biggest white that would still be safe to draw now.
-const whiteRoom=(g,p)=>has(g,'cushion')&&!whites(p).length?Infinity:limit(g,p)-heat(g,p);
+const whiteRoom=(g,p)=>limit(g,p)-heat(g,p);
 export const wouldFizzle=(g,p,c)=>!p.boom&&c[0]==='w'&&val(c)>whiteRoom(g,p);
 export function fizzleChance(g,p){if(!p.bag.length)return 0;const room=whiteRoom(g,p);let n=0;for(const c of p.bag)if(c[0]==='w'&&val(c)>room)n++;return n/p.bag.length;}
 // The bag is shuffled once when drawing opens and the order is saved in the state; the next chip is the last one.
@@ -191,7 +188,6 @@ function scoreStep(g){
     const safe=P.filter(p=>!p.boom);
     const ps=[...new Set(safe.map(score))].sort((a,b)=>b-a),cut=has(g,'dazzle')?rankCut(safe):ps[0]??Infinity;
     for(const p of order)if(!p.boom&&score(p)>=cut)rollDie(g,p);
-    const top=ps[0]??Infinity;if(has(g,'crowd'))for(const p of order)if(p.boom||score(p)<top){if(gain(g,p,'o1'))p.rep.push({k:'gain',chip:'o1'});}
   }
   if(s===1&&book(g,'k')===5)for(const p of order){ // black: paid by the left neighbour's pot, and by your own last two
     const r=P[(p.id+1)%n].pot.filter(isK('k')).length+p.pot.slice(-2).filter(isK('k')).length;if(r){p.rubies+=r;p.rep.push({k:'black',start:0,ruby:r});}}
@@ -226,7 +222,6 @@ function scoreStep(g){
   if(s===4)for(const p of order){ // ruby space, events, then the fizzle choice
     if(TRACK[score(p)].ruby){p.rubies++;p.rep.push({k:'space',ruby:1});}
     const e=(o)=>{p.pts+=o.pts||0;p.rubies+=o.ruby||0;p.rep.push({k:'event',...o});};
-    if(has(g,'judges')&&!p.boom)e({pts:2});
     if(has(g,'bets')&&p.bet!==null){const hit=p.bet===g.players.filter(q=>q.boom).length;if(hit)p.pts+=2;p.rep.push({k:'event',pts:hit?2:0,bet:p.bet});}
     if(has(g,'tidy')&&!p.boom&&whiteSum(p)<=4)e({ruby:1});
     if(has(g,'rainbow')&&new Set(p.pot.map(x=>x.c[0])).size>=4)e({pts:3});
@@ -234,13 +229,13 @@ function scoreStep(g){
     if(has(g,'daredevil')&&!p.boom&&[6,7].includes(whiteSum(p)))e({pts:2});
     const T=TRACK[score(p)];
     if(!p.boom||p.saved)p.mode='both';
-    else if(isFinal(g)){const w=potPts(p)*(g.cfg.twists.finale?2:1);p.mode=w>=Math.floor((T.coins+(has(g,'pocket')?3:0))/5)+(has(g,'goggles')?Math.floor(w/2):0)?'points':'shop';}
-    else ask(g,p,{k:'fizzle',pts:potPts(p),coins:T.coins+(has(g,'pocket')?3:0)});
+    else if(isFinal(g)){const w=potPts(p)*(g.cfg.twists.finale?2:1);p.mode=w>=Math.floor(T.coins/5)?'points':'shop';}
+    else ask(g,p,{k:'fizzle',pts:potPts(p),coins:T.coins});
   }
   if(s===5){
     for(const p of order){const T=TRACK[score(p)];let v=potPts(p)*(isFinal(g)&&g.cfg.twists.finale?2:1);
-      if(p.mode==='shop')v=has(g,'goggles')?Math.floor(v/2):0;
-      p.pts+=v;p.gotPts=v;p.rep.push({k:'score',pts:v,...(p.bowl?.length&&{bowl:bowlPts(p)})});p.coins=p.mode==='points'?0:T.coins+(has(g,'pocket')?3:0);}
+      if(p.mode==='shop')v=0;
+      p.pts+=v;p.gotPts=v;p.rep.push({k:'score',pts:v,...(p.bowl?.length&&{bowl:bowlPts(p)})});p.coins=p.mode==='points'?0:T.coins;}
     if(isFinal(g)){for(const p of order){const v=Math.floor(p.coins/5);if(v){p.pts+=v;p.rep.push({k:'coins',pts:v});}p.cart=[];p.rdone=!(g.cfg.tubes&&gemMoves(g,p).length);}g.phase='gems';return false;}
     for(const p of order)p.cart=p.mode==='points'?[]:null;
     g.phase='shop';

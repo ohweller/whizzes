@@ -128,5 +128,5 @@ export const RULES=[
     'Everyone needs the same version of the game. If a phone cannot join, refresh the page on all of them.']},
   {id:'bots',title:'Bots',lines:[
     'Bots play by the same rules as you. They never know which chip comes next.',
-    'There are two levels: Easy and Medium.']}
+    'There are three levels: Easy, Medium and Hard.']}
 ];

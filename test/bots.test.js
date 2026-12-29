@@ -1,6 +1,6 @@
 import test from 'node:test';import A from 'node:assert/strict';
-import * as E from '../src/engine.js';import {decide,LEVELS,STYLES,levelOf} from '../src/bots.js';import {soundGame} from '../src/room.js';import {BOOKS,TWISTS} from '../src/data.js';
-import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from '../src/botbook.js';import {VALUES,BLACKS} from '../src/buyvalues.js';
+import * as E from '../src/engine.js';import {decide,LEVELS,STYLES,levelOf,planOf} from '../src/bots.js';import {soundGame} from '../src/room.js';import {BOOKS,TWISTS} from '../src/data.js';
+import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from '../src/botbook.js';import {VALUES,BLACKS} from '../src/buyvalues.js';import {PLANS} from '../src/plans.js';
 const levels=Object.keys(LEVEL_BLOCKS),styled=levels.flatMap(l=>Object.keys(STYLE_BLOCKS).map(s=>l+':'+s)),every=[...levels,...styled,...Object.keys(OLD_NAMES)];
 const fm=h=>{h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);return(h^(h>>>16))>>>0;};
 const dice=s=>()=>{s=(s+0x9e3779b9)>>>0;return fm(s)/4294967296;};
@@ -8,6 +8,7 @@ const keys=(o,l,at)=>{for(const k of Object.keys(o))A.ok(l.includes(k),at+' has 
 const num=(v,a,b,at)=>A.ok(typeof v==='number'&&v>=a&&v<=b,at+' should be a number from '+a+' to '+b);
 const list=(v,ok,at)=>A.ok(Array.isArray(v)&&v.length===9&&v.every(ok),at+' should be a list of 9');
 test('every level block is valid',()=>{for(const[k,b]of Object.entries(LEVEL_BLOCKS)){A.match(k,/^[a-z][a-z0-9]*$/);A.ok(b.name&&b.about&&b.name.length<15,k);
+  if(b.plan){keys(b,['name','about','plan','slips','rubies'],k);A.ok(b.plan in PLANS,k+' plan');num(b.slips,0,2,k);list(b.rubies,x=>['start','flask','save'].includes(x),k+' rubies');continue;}
   keys(b,['name','about','buying','slips','stop','flask','rubies','fizzle','watches',...(b.stop==='odds'?['bravery']:[])],k);
   A.ok(b.buying==='guess'||b.buying in VALUES||b.buying>=0&&b.buying<=1,k+' buying');num(b.slips,0,2,k+' slips');if(b.stop==='odds')list(b.bravery,x=>x>=-3&&x<=3,k+' bravery');else num(b.stop,0,1,k+' stop');
   if(b.flask!=='early'){A.ok([1,2,3].includes(b.flask.white),k+' flask');num(b.flask.from,1,10,k+' flask');}
@@ -16,6 +17,11 @@ test('every level block is valid',()=>{for(const[k,b]of Object.entries(LEVEL_BLO
 test('every style block is valid',()=>{for(const[k,b]of Object.entries(STYLE_BLOCKS)){A.match(k,/^[a-z][a-z0-9]*$/);keys(b,['name','about','likes','pairs','bravery'],k);A.ok(b.name&&b.about);num(b.bravery,-2,2,k);
   for(const q in b.likes){A.ok('ogbrypkt124'.includes(q)&&q.length===1,k+' likes '+q);num(b.likes[q],0,5,k);}for(const q of b.pairs){A.ok('ogbrypkt'.includes(q.buy)&&'ogbrypkt'.includes(q.own));num(q.atLeast,1,20,k);num(q.times,0,5,k);if(q.version)num(q.version,1,6,k);}}});
 test('learned values are complete',()=>{for(const n in VALUES)for(const s in VALUES[n]){A.equal(Object.keys(VALUES[n][s]).length,15);for(const c in VALUES[n][s]){A.ok(BOOKS[c[0]][1].price[c[1]]);A.equal(VALUES[n][s][c].length,8);for(const v of VALUES[n][s][c])num(v,0.01,100,n+s+c);}}for(const t of[BLACKS.two,BLACKS.more])A.ok(t.length===3&&t.every(r=>r.length===6));});
+test('every trained plan is complete',()=>{const shop=['o1','g1','g2','g4','b1','b2','b4','r1','r2','r4','y1','y2','y4','p1','k1'],nums=(l,n,at)=>A.ok(Array.isArray(l)&&l.length===n&&l.every(Number.isFinite),at);
+  for(const n in PLANS)for(const s of[1,2,3,4,'mix']){const L=PLANS[n][s],at=n+' '+s;A.ok(L,at);for(const v of s==='mix'?[1,2,3,4]:[s]){A.deepEqual(Object.keys(L.value[v]).sort(),[...shop].sort());for(const c of shop){nums(L.value[v][c],8,at+c);A.ok(L.value[v][c].every(x=>x>0),at+c);}
+      for(const k of'gbrypk')num(L.power[v][k],-9,9,at+k);for(const k of'ogbryp')num(L.fade[v][k],-2,2,at+k);for(const k of'ogbrypk')for(const z in L.with[v][k])num(L.with[v][k][z],-2,2,at+k+z);}
+    for(const k of['coin','ruby','safe','bravery','fizzle','flask'])nums(L[k],9,at+k);for(const k of['black','black2'])nums(L[k],18,at+k);nums(L.two,8,at);nums(L.behind,3,at);for(const k of['flaskHeat','die','dieWait','last','lastSpread','peekWhite','peekColor'])A.ok(Number.isFinite(L[k]),at+k);}});
+test('a set gets its own plan and any other game the one for mixes',()=>{const at=b=>planOf({cfg:{books:b}},LEVELS.hard),all=v=>({g:v,b:v,r:v,y:v,p:v});for(const v of[1,2,3,4])A.equal(at(all(v)),PLANS.hard[v]);for(const b of[all(5),all(6),{...all(2),r:3},{...all(1),p:6}])A.equal(at(b),PLANS.hard.mix);A.equal(planOf({cfg:{books:all(1)}},LEVELS.medium),null);});
 test('levels are listed; old names and level:style names are accepted but not listed',()=>{A.deepEqual(Object.keys(LEVELS),levels);for(const n of every){A.ok(Object.hasOwn(LEVELS,n),n);A.ok(LEVELS[n].t);}
   for(const n of['medium:','medium:nope','nope','constructor','__proto__','balanced'])A.ok(!Object.hasOwn(LEVELS,n),n);
   for(const n of[null,undefined,'nope','toString'])A.equal(levelOf(n).level,DEFAULT);for(const n of['careful','typical','bold','expert'])A.ok(Object.hasOwn(LEVELS,n));A.ok(STYLES.balanced);});

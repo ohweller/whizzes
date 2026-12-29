@@ -11,6 +11,8 @@
 //   flask         'early' = when the odds look bad. {white:2,from:6} = on a white 2 or bigger, from round 6. {white:2,from:6,big:3} = a white 3 from round 3
 //   rubies        for each round: 'start' (move the start space), 'flask' (fill the flask if it is empty, keep the rest), 'save'. Or 'mixed' = a bit of both, 'flask sooner' = the same but refills the flask earlier.
 //   fizzle        for each round: take 'shop' or 'points' after a fizzle. Or 'even' = compares the two.
+//   plan          the name of a trained plan in plans.js, one for each chip set and one for mixes. It takes the place of buying, stop,
+//                 bravery, flask, fizzle and watches, so a block with a plan leaves those out.
 //   watches       what it notices about its rivals, only things everyone can see:
 //                   blacks: buys black only as far as it beats the neighbours. bonusDie: what the furthest safe pot is worth (points).
 //                   lastRound: how many points first place is worth when choosing to draw or stop in the last round.
@@ -22,7 +24,9 @@ export const LEVEL_BLOCKS={
     buying:'learned',slips:0,stop:'odds',bravery:[1,1,1,.55,.55,.55,.55,.55,.2],flask:{white:2,from:6},
     rubies:['start','start','start','start','start','start','save','flask','save'],
     fizzle:['shop','shop','shop','shop','shop','shop','points','points','points'],
-    watches:{blacks:true,bonusDie:1,lastRound:8}}
+    watches:{blacks:true,bonusDie:1,lastRound:8}},
+  hard:{name:'Hard',about:'Has practiced every chip set and has a plan for each one.',plan:'hard',slips:0,
+    rubies:['start','start','start','start','start','start','save','flask','save']}
 };
 // The bot used when nobody chose one.
 export const DEFAULT='medium';

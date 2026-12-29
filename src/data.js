@@ -78,34 +78,28 @@ export const EXTRAS = {
   overflow:{t:'The big pot',d:'Reached the end? Keep drawing. Extra chips go in the big pot. Half their total becomes points, rounded down. They do nothing else, but whites count.'}
 };
 // Original event deck. kind 'now' = before drawing, 'round' = all round.
+// Cards taken out of the deck may still sit in a game saved before that. Drop them, so the game goes on without them.
+export function mend(g){if(g&&Array.isArray(g.deck)){g.deck=g.deck.filter(e=>Object.hasOwn(EVENTS,e));if(!g.deck.length)g.deck=Object.keys(EVENTS);if(g.event&&!Object.hasOwn(EVENTS,g.event))g.event=null;}return g;}
 export const EVENTS = {
   tailwind:{t:'Tailwind',kind:'round',d:'Your first chip moves 2 extra.'},
   calm:{t:'Calm Fire',kind:'round',d:'Your white limit is 1 higher.'},
-  judges:{t:'Kind Judges',kind:'round',d:'Everyone who does not fizzle scores 2 extra points.'},
   sale:{t:'Market Day',kind:'round',d:'Every chip costs 1 less.'},
   queue:{t:'Big Basket',kind:'round',d:'You may buy 3 chips, all different colors.'},
   dazzle:{t:'Double Dazzle',kind:'round',d:'The two furthest pots that did not fizzle roll the bonus die.'},
-  goggles:{t:'Safety Goggles',kind:'round',d:'Fizzle and choose shopping? You also score half the points on your space, rounded down.'},
-  cushion:{t:'Soft Landing',kind:'round',d:'Your first white does not count toward a fizzle.'},
   tidy:{t:'Tidy Brewers',kind:'round',d:'Stop with whites at 4 or less and gain a ruby.'},
   rainbow:{t:'Rainbow Brew',kind:'round',d:'Have 4 or more colors in your pot, white included, for 3 points.'},
   longpour:{t:'Long Pour',kind:'round',d:'Have 8 or more chips in your pot for 1 point and a ruby.'},
   fog:{t:'Thick Fog',kind:'round',d:'Rival pots are hidden until everyone has finished.'},
   sugar:{t:'Sugar Rush',kind:'round',d:'Every 4 moves 5.'},
-  crowd:{t:'Share the Joy',kind:'round',d:'After drawing, everyone except the furthest safe pot gains a pumpkin.'},
   daredevil:{t:'Daredevils',kind:'round',d:'Stop with whites at 6 or 7 for 2 points.'},
-  pocket:{t:'Pocket Money',kind:'round',d:'You have 3 extra coins in the shop.'},
   stampede:{t:'Elk Stampede',kind:'round',d:'Everyone draws in step. The first fizzle ends the round, and all other pots stop safely.'},
   raccoon:{t:'Raccoon Raid',kind:'now',d:'A raccoon hides 1 random chip from your bag. You get it back after this round.'},
   bets:{t:'Campfire Bets',kind:'now',d:'Guess how many pots will fizzle, yours too. A right guess scores 2 points.',ask:['0','1','2','3','4','5']},
   samples:{t:'Free Samples',kind:'now',d:'Choose 2 pumpkins or 1 ruby.',ask:['oranges','ruby']},
   clean:{t:'Spring Clean',kind:'now',d:'You may pay 2 rubies to throw away a white 1 for good.',ask:['clean','no']},
-  dip:{t:'Lucky Dip',kind:'now',d:'Everyone gains a random green, blue or red 1.'},
   headstart:{t:'Head Start',kind:'now',d:'Choose 3 extra spaces this round, or 1 ruby.',ask:['spaces','ruby']},
   swap:{t:'Swap Stall',kind:'now',d:'You may swap a pumpkin for a blue 1 or red 1.',ask:['b1','r1','no']},
-  underdog:{t:'Underdog',kind:'now',d:'Whoever has the fewest points gains a ruby and a pumpkin.'},
-  refill:{t:'Top Up',kind:'now',d:'Refill your flask. Already full? Gain 1 point.'},
-  toast:{t:"Leader's Toast",kind:'now',d:'The leader gains 1 point. Everyone else gains a ruby.'}
+  underdog:{t:'Underdog',kind:'now',d:'Whoever has the fewest points gains a ruby and a pumpkin.'}
 };
 export const TWISTS = {
   rich:{t:'Rich Start',d:'Everyone starts with 3 rubies.'},

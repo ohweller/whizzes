@@ -2,7 +2,7 @@
 // This file knows nothing about screens or WebRTC: `net` is handed in, so it can be tested on a fake bad network.
 import * as E from './engine.js';
 import {decide,LEVELS,DEFAULT} from './bots.js';
-import {EVENTS,TWISTS,VERSIONS,MAX_PLAYERS} from './data.js';
+import {mend,EVENTS,TWISTS,VERSIONS,MAX_PLAYERS} from './data.js';
 import {cleanLook,wear} from './badge.js';
 export const SLOTS=5, BEAT=2000, HOST_QUIET=20000, TURN_WAIT=6000, REOPEN=6000, COLD=90000, DAY=864e5, PROTO=1;
 const ABC='BCDFGHJKLMNPQRSTVWXZ';
@@ -49,7 +49,7 @@ export class Room{
   /* ---- starting, joining, coming back ---- */
   create(cfg,code){this.reset();this.cfg=cfg;this.code=code||Array.from({length:4},()=>ABC[Math.floor(this.rand()*ABC.length)]).join('');this.lobby=[this.self()];this.claimed=!!code;this.mode='opening';this.host(0);}
   join(code){this.reset();this.code=cleanCode(code);this.mode='guest';this.lastHost=this.now();this.setStatus('Joining');this.dial();}
-  resume(code,s){this.reset();this.code=code;if(s.name)this.name=cleanName(s.name)||this.name;this.X=s.x&&sound(s.x)?s.x:null;this.lastHost=this.now();
+  resume(code,s){this.reset();this.code=code;if(s.name)this.name=cleanName(s.name)||this.name;if(s.x)mend(s.x.g);this.X=s.x&&sound(s.x)?s.x:null;this.lastHost=this.now();
     // After a long break, or after leaving, look for the others first. If nobody is there, reopen the room.
     this.cold=!!this.X&&this.seat>=0&&(!!s.left||this.now()-(s.at||0)>COLD);
     if(this.X&&!this.cold&&this.seat>=0&&this.X.host===this.seat){this.mode='guest';this.status='Reconnecting';this.host(this.X.e,true);}

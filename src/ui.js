@@ -1,6 +1,6 @@
 import * as E from './engine.js';
 import {wearLook,looksHTML,setLook} from './looks.js';
-import {TRACK,MAX_POS,SUPPLY,supplyFor,BOOKS,COLOURS,VARIED,EVENTS,TWISTS,TUBES,SET_NAMES,UNLOCK,EXTRAS} from './data.js';
+import {TRACK,MAX_POS,SUPPLY,supplyFor,BOOKS,COLOURS,VARIED,EVENTS,TWISTS,TUBES,SET_NAMES,UNLOCK,EXTRAS,mend} from './data.js';
 import {decide,LEVELS,DEFAULT} from './bots.js';
 import {friends} from './friends.js';
 import {DEFS} from './icons.js';
@@ -12,7 +12,7 @@ import {tipsUI} from './tips.js';
 import {COLORS,cleanTag,makeLook,wear} from './badge.js';
 import {cleanName} from './room.js';
 import {fresh} from './fresh.js';
-export const VERSION='0.9.14';
+export const VERSION='0.9.15';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna','Bram'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];
@@ -30,7 +30,7 @@ const goodGame=g=>{try{const num=(...a)=>a.every(Number.isFinite),chips=a=>a.eve
     &&Array.isArray(g.deck)&&g.rc.length===n+1&&num(...g.rc)&&Object.keys(SUPPLY).every(c=>num(g.supply[c]))&&(!g.cfg.big||num(g.supply.o6))&&(!g.cfg.books.t||[1,2,3,4,5].includes(g.cfg.books.t)&&num(g.supply.t1))&&[undefined,null,1,5,6].includes(g.cfg.books.k)&&g.hist.every(h=>h.length===n&&num(...h))&&(g.phase!=='over'||g.winners.every(i=>g.players[i]))
     &&g.players.every((p,i)=>p.id===i&&typeof p.name==='string'&&!!p.name&&(i===0||Object.hasOwn(LEVELS,p.bot))&&num(p.pts,p.rubies,p.start,p.tube,p.rats,p.head,p.pos)&&p.pos>=0&&p.pos<=MAX_POS&&p.tube>=0&&p.tube<=12&&chips(p.bag)&&chips(p.aside)&&[p.hold,p.bowl,p.next,p.lastBowl].every(a=>a===undefined||chips(a))&&chips(p.pot.flatMap(x=>[x.c,x.as,x.plus].filter(c=>c!==undefined)))&&Array.isArray(p.rep)
       &&p.asks.every(q=>num(q.id)&&(!['peek','aside','hold'].includes(q.k)||chips(q.chips))&&(!['next','back','pick'].includes(q.k)||chips(q.opts))&&(!['event','upgrade'].includes(q.k)||Array.isArray(q.opts))&&(q.k!=='spend'||num(q.coins)))&&(p.cart==null||chips(p.cart)));}catch{return false;}};
-const saved=()=>{const s=store.get('save',null);return s&&Date.now()-s.t<864e5&&goodGame(s.g)?s:null;};
+const saved=()=>{const s=store.get('save',null);if(s)mend(s.g);return s&&Date.now()-s.t<864e5&&goodGame(s.g)?s:null;};
 const save=()=>{if(S.net){store.set('rview',{gid:S.g.gid,intro:S.intro,res:S.res});return;}if(S.g)store.set('save',{g:S.g,intro:S.intro,res:S.res,t:Date.now(),ver:VERSION});};
 /* buzz. Sounds and animations live in fx.js */
 const buzz=p=>{if(set.buzz)try{navigator.vibrate?.(p)}catch{}};
@@ -83,7 +83,9 @@ function roadList(){const g=S.g;if(!g)return[];const m=me(),home=E.base(m),hide=
     if(k>.4&&i<53)o.push(track(i,u+.5));o.push(stone(i,u,x,y,k,T.ruby));if(i===home)o.push(['flag','sflag',at3(x+4*k,y-8*k,k),`<path d="M0 0V-34"/><path d="M0 -34H22L16 -27L22 -20H0z" class="ff"/>`]);}
   const seen={},W=worn();if(!hide)for(const p of others(g).sort((a,b)=>E.score(b)-E.score(a))){const q=E.score(p),u=q-cam;if(u<-1.3||u>13)continue;const[x,y,k]=slot(u),n=seen[q]=(seen[q]??-1)+1;o.push(pin(p.id,x+(q===53&&camTo===TOP?62+n*15:n*15+(q===at+1?-20:-9))*k,y-9*k,p.boom?'#6B7280':COLORS[W[p.id].c][1],W[p.id].t,13,Math.max(.98,k)));}
   for(const c of m.pot){const u=c.at-cam;if(u<-1.8||u>4)continue;const[x,y,k]=slot(u);o.push(['r'+c.at+c.c,'rc c-'+c.c[0],at3(x,y-15*k,k),`<ellipse cy="17" rx="17" ry="5" class="shd"/><circle r="19" class="rcb"/><use href="#i-${c.c[0]}" x="-14" y="-15" width="28" height="28" class="rcg"/><text y="${'kw'.includes(c.c[0])?5.5:6.5}" class="rcn">${c.c[1]}</text>`]);}
-  const fin=camTo===TOP?Math.min(1,Math.max(0,(cam-49)/2.5)):0,[x,y]=slot(1+fin*.5);o.push(pin('me',x-fin*62,y-10-hop+fin*4,COLORS[W[mi()].c][1],W[mi()].t,15,1,1),...placeName());return o;}
+  const fin=camTo===TOP?Math.min(1,Math.max(0,(cam-49)/2.5)):0,[x,y]=slot(1+fin*.5);o.push(pin('me',x-fin*62,y-10-hop+fin*4,COLORS[W[mi()].c][1],W[mi()].t,15,1,1));
+  if(TRACK[E.score(m)].ruby&&camTo===cam)o.push(['gemon','gemon',at3(x-fin*62+17,y-52-hop+fin*4,1),`<g class="gword"><rect x="-4" y="-13" width="130" height="26" rx="13"/><text x="16" y="5.500">Ruby if you stop</text></g><g class="gpop"><circle r="12"/><use href="#s-ruby" x="-8" y="-8" width="16" height="16"/></g>`]);
+  o.push(...placeName());return o;}
 // The view glides along the road, hopping one space at a time.
 const still=()=>stillFx(set),quick=()=>quickFx(set);
 const TOP=51.5; // at the finish the camera stops short, so the whole pot shows
@@ -99,14 +101,14 @@ function drawRoad(){const r=$('#road');if(!r)return;
     if(e.h!==h){e.h=h;e.innerHTML=h;}set(e,'tf',t);set(e,'cl',c);if(e===at)at=at.nextElementSibling;else r.insertBefore(e,at);}
   for(const e of old.values())e.remove();}
 const dress=()=>{for(const e of document.querySelectorAll('[data-still]:empty'))if(STILL[e.dataset.still])e.innerHTML=STILL[e.dataset.still];drawRoad();};
-const trip=()=>{const q=E.score(me());return`<button class="trip" data-a="track" aria-label="See what is ahead. You are at space ${q} of 53">${q===53?'The big pot':`Space ${q}`}<i class="bar2"><b style="width:${q/53*100}%"></b></i></button>`;};
+const trip=()=>{const q=E.score(me());return`<button class="trip" data-a="track" aria-label="See what is ahead. You are at space ${q} of 53"><span class="tsp">${q===53?'The big pot':`Space ${q}`}${TRACK[q].ruby?ic('ruby'):''}</span><i class="bar2"><b style="width:${q/53*100}%"></b></i></button>`;};
 /* draw screen */
 const PSTATE=p=>p.boom?['fizz','Fizzled']:p.st==='draw'?(p.ready?['ready','Ready']:['draw','Drawing']):['stop','Stopped'];
 function rival(g,p,hide){let[k,t]=PSTATE(p);const lb=S.net&&k==='draw'&&F.label(p.id);if(lb){k='gone';t=lb;}const L=E.limit(g,p),h=E.heat(g,p);
   const say=k==='draw'?(hide?'Hidden':`Whites ${h} of ${L}`):t;
   return`<button class="rv s-${k}" data-a="rival:${p.id}" aria-label="${esc(p.name)}, ${t}${hide?'':`, space ${E.score(p)}`}${k==='draw'&&!hide?`, whites ${h} of ${L}`:''}, ${plural(p.pts,'point')}${leads(g,p)?', in the lead':''}. Tap to see their pot"><span class="nm">${dot(p)}<b>${esc(p.name)}</b></span><span class="sp">${hide?'Drawing':`Space ${E.score(p)}`}${lead(g,p)}</span><small class="${k==='draw'&&!hide&&h>=L-1?'hot':''}">${say}</small></button>`;}
 // What each event does, short enough for one line.
-const EVLINE={stampede:'First fizzle ends the round',raccoon:'A raccoon has one of your chips',bets:'Guess how many pots fizzle',tailwind:'First chip moves 2 extra',calm:'White limit is 1 higher',judges:'No fizzle? 2 extra points',sale:'Every chip costs 1 less',queue:'You may buy 3 chips',dazzle:'Top 2 safe pots roll the bonus die',goggles:'Fizzle and shop: keep half your points',cushion:'Your first white does not count',tidy:'Stop on 4 whites or less for a ruby',rainbow:'4 colors in your pot: 3 points',longpour:'8 chips in your pot: 1 point, 1 ruby',fog:'Rival pots are hidden',sugar:'Every 4 moves 5',crowd:'All but the furthest gain a pumpkin',daredevil:'Stop on 6 or 7 whites for 2 points',pocket:'3 extra coins to spend',samples:'2 free pumpkins or a ruby',clean:'2 rubies to throw out a white 1',dip:'Everyone got a free chip',headstart:'3 extra spaces or a ruby',swap:'Swap a pumpkin for a blue or red',underdog:'Last place got a ruby and pumpkin',refill:'Everyone topped up their flask',toast:'Leader: 1 point. Others: a ruby'};
+const EVLINE={stampede:'First fizzle ends the round',raccoon:'A raccoon has one of your chips',bets:'Guess how many pots fizzle',tailwind:'First chip moves 2 extra',calm:'White limit is 1 higher',sale:'Every chip costs 1 less',queue:'You may buy 3 chips',dazzle:'Top 2 safe pots roll the bonus die',tidy:'Stop on 4 whites or less for a ruby',rainbow:'4 colors in your pot: 3 points',longpour:'8 chips in your pot: 1 point, 1 ruby',fog:'Rival pots are hidden',sugar:'Every 4 moves 5',daredevil:'Stop on 6 or 7 whites for 2 points',samples:'2 free pumpkins or a ruby',clean:'2 rubies to throw out a white 1',headstart:'3 extra spaces or a ruby',swap:'Swap a pumpkin for a blue or red',underdog:'Last place got a ruby and pumpkin'};
 const barHTML=(g,m)=>`<div class="bar"><button class="rd" data-a="menu" aria-label="Menu and scores"><b>${E.isFinal(g)?'Last round':`Round ${g.round}`}</b>${E.isFinal(g)?'':`<small>of ${g.cfg.rounds}</small>`}</button>${trip()}<button class="mine ${leads(g,m)?'first':''}" data-a="menu" aria-label="${plural(m.pts,'point')}, ${plural(m.rubies,'ruby')}${leads(g,m)?', you are in the lead':''}">${star(m.pts)}${gem(m.rubies)}</button></div>`;
 const evHTML=g=>{const e=g.event&&EVENTS[g.event];return e?`<button class="evt" data-a="event" aria-label="${esc(e.t)}: ${esc(e.d)}"><b>This round</b> ${esc(EVLINE[g.event]||e.t)}</button>`:'';};
 // The next draw in plain numbers: how many chips in the bag would fizzle this pot.
@@ -247,7 +249,7 @@ const sumOf=a=>a.reduce((x,y)=>x+y,0);
 const STEPS=[['die','Bonus die'],['gain','Free chips'],['black','Black chips'],['green','Green chips'],['purple','Purple chips'],['space','Ruby spaces'],['event','Event'],['tube','Test tube'],['score','Points from the road'],['coins','Leftover coins']],SKIND={leap:'green',boost:'green',none:'gain'},SCOL={black:'k',green:'g',purple:'p'};
 const repPts=e=>e.k==='die'?({pt1:1,pt2:2}[e.f]||0):e.k==='tube'?TUBES[e.n].pts||0:e.pts||0;
 function steps(r){const g=S.g,live=r===g.round&&g.phase!=='over',P=g.players.map(p=>{const rep=(live?p.rep:p.lastRep)||[];return{p,rep,boom:live?p.boom:p.lastBoom,s:live?E.score(p):p.lastScore,pot:(live?p.pot:p.lastPot)||[],run:roundSum(g,p,r,live).tot-sumOf(rep.map(repPts))};});
-  return STEPS.map(([k,t])=>{const rows=P.map(x=>({...x,got:x.rep.filter(e=>(e.k==='gain'&&e.chip!=='o1'&&E.book(g,'g')===2&&g.event!=='dip'?'green':SKIND[e.k]||e.k)===k),ch:SCOL[k]?x.pot.filter(c=>c.c[0]===SCOL[k]).map(c=>c.c):[]}));for(const y of rows){const o=P.find(x=>x.p===y.p);o.run+=sumOf(y.got.map(repPts));y.run=o.run;}return{k,t,rows};}).filter(x=>x.rows.some(y=>y.got.length));}
+  return STEPS.map(([k,t])=>{const rows=P.map(x=>({...x,got:x.rep.filter(e=>(e.k==='gain'&&e.chip!=='o1'&&E.book(g,'g')===2?'green':SKIND[e.k]||e.k)===k),ch:SCOL[k]?x.pot.filter(c=>c.c[0]===SCOL[k]).map(c=>c.c):[]}));for(const y of rows){const o=P.find(x=>x.p===y.p);o.run+=sumOf(y.got.map(repPts));y.run=o.run;}return{k,t,rows};}).filter(x=>x.rows.some(y=>y.got.length));}
 const who=x=>x.p.id===mi(),whoHTML=x=>`<div class="dwho">${dot(x.p)}<b>${who(x)?'You':esc(x.p.name)}</b></div>`;
 // A person taps their own die. Bots roll at once, and nobody waits long for someone who has wandered off.
 const DT={r:0,g:'',t:0,auto:false},rolled=(x,r)=>!!x.p.bot||x.p.rolled===r||S.net&&!who(x)&&(DT.auto||!!F.label(x.p.id));

@@ -1,7 +1,7 @@
 // The engine that plays the computer players in botbook.js. They use only what a person at the table could know:
 // what everyone has bought, but never the order of a bag.
 import {TRACK,BOOKS,UNLOCK,TUBES} from './data.js';
-import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';
+import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';
 import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden} from './engine.js';
 // Lists the levels. The level:style names and the names from earlier versions are in here too, so every
 // Object.hasOwn(LEVELS,bot) check accepts them, but they stay out of Object.keys and Object.entries.
@@ -45,8 +45,9 @@ function baskets(g,p,money=p.coins,most=maxBuy(g)){const l=shopList(g).filter(x=
 // ---- watching the rivals
 const ownBag=p=>[...p.bag,...(p.stash?[p.stash]:[]),...p.pot.map(x=>x.c),...p.aside,...(p.bowl||[]),...(p.hold||[]),...(p.next||[])],count=(p,k)=>ownBag(p).filter(c=>c[0]===k).length;
 // My blacks against each neighbour's: 0 behind both, 1 level with one, 2 ahead of one, 3 level with both, 4 ahead of one and level with one, 5 ahead of both.
-function blackKeeps(g,p){const P=g.players,n=P.length,m=count(p,'k'),q=[1,n-1].map(d=>count(P[(p.id+d)%n],'k')),a=q.filter(x=>m>x).length,e=q.filter(x=>m===x).length;
-  return BLACKS[n===2?'two':'more'][Math.min(2,m)][a===2?5:a?(e?4:2):e===2?3:e];}
+function blackStand(g,p){const P=g.players,n=P.length,m=count(p,'k'),q=[1,n-1].map(d=>count(P[(p.id+d)%n],'k')),a=q.filter(x=>m>x).length,e=q.filter(x=>m===x).length;
+  return[Math.min(2,m),a===2?5:a?(e?4:2):e===2?3:e];}
+const blackKeeps=(g,p)=>{const[m,s]=blackStand(g,p);return BLACKS[g.players.length===2?'two':'more'][m][s];};
 // What a space is worth on top of its own points, because of where the rivals are: the bonus die, and first place in the last round.
 function rivalry(g,p,w){
   if(!w.bonusDie&&!w.lastRound||potsHidden(g))return;
@@ -55,6 +56,50 @@ function rivalry(g,p,w){
     best=Math.max(best,q.pts+q.rubies/2+(q.boom?Math.max(T.pts,coins(T)):T.pts+coins(T))+(busy?1.5:0));}
   return(pos,boom)=>{const T=TRACK[Math.min(53,pos+1)];let v=!boom&&pos>=top?(w.bonusDie||0)*open:0;
     if(isFinal(g)&&w.lastRound)v+=w.lastRound*fin((p.pts+p.rubies/2+(boom?Math.max(T.pts,coins(T)):T.pts+coins(T))-best)/1.5);return v;};}
+// ---- the trained levels. A plan (plans.js) is a long list of weights found by playing; everything else is the same thinking as above.
+const shopNo=g=>Math.max(0,Math.min(7,8-left(g))),roundNo=g=>Math.max(0,8-left(g));
+// The plan for this game: its own chip set if every color has the same version, otherwise the one for mixes.
+export function planOf(g,lv){const S=PLANS[lv.plan];if(!S)return null;const b=g.cfg.books,v=b.g;return v<5&&b.b===v&&b.r===v&&b.y===v&&b.p===v&&S[v]||S.mix;}
+// Which version's weights a color uses. Pumpkins go with red. Versions 5 and 6 have none of their own.
+const planV=(g,L,k)=>{const b=g.cfg.books,v=k==='k'?1:k==='o'?b.r:b[k];return k==='t'||k==='k'&&b.k>=5||v>4?0:L.value[v]?v:+Object.keys(L.value)[0];};
+const pairWeight=(g,L,k)=>{const P=L.pairs?.[k+g.cfg.books[k]];let s=0;if(P)for(const o in P)s+=P[o][g.cfg.books[o]-1]||0;return s;};
+// What one more chip is worth, before looking at what the player owns.
+function planWorth(g,L,c){const r=shopNo(g),v=planV(g,L,c[0]);if(v&&L.value[v][c])return L.value[v][c][r]*Math.exp(pairWeight(g,L,c[0]));
+  const V=L.value[1]||Object.values(L.value)[0];return chipV(g,c)*(V.b2[r]+V.r2[r])/5.7/(.35+.11*left(g));}
+function planWants(g,p,lv,L){const own={},st=STYLES[lv.style],two=g.players.length===2;for(const c of ownBag(p))own[c[0]]=(own[c[0]]||0)+1;
+  return c=>{const k=c[0],v=planV(g,L,k);let e=0;
+    if(k==='k'){const[m,s]=blackStand(g,p);e=Math.log((two?L.black2:L.black)[m*6+s]);}
+    if(v){if(k!=='k')e-=L.fade[v][k]*Math.min(5,own[k]||0);const W=L.with[v][k];for(const z in W)e+=W[z]*Math.min(5,own[z]||0);}
+    let x=planWorth(g,L,c)*Math.exp(e)*(st.likes[k]??1)*(st.likes[c[1]]??1);
+    for(const q of st.pairs)if(q.buy===k&&(!q.version||q.version===book(g,k))&&(own[q.own]||0)>=q.atLeast)x*=q.times;return x;};}
+// The average gain from one more chip, as drawGain, with the plan's weights.
+export function planGain(g,p,L,riv=table(g,p,L)){
+  const r=roundNo(g),F=isFinal(g),coin=L.coin[r]??.2,gem=L.ruby[r]??.5,safe=L.safe[r]??.9,gb=book(g,'g'),pw=k=>{const v=planV(g,L,k);return v?L.power[v][k]:0;},P={};for(const k of'gbrypk')P[k]=pw(k);
+  const space=(pos,boom,bowl)=>{const T=TRACK[Math.min(53,pos+1)],five=Math.floor(T.coins/5),c=F?five:T.coins*coin,pts=(T.pts+bowl)*(F&&g.cfg.twists.finale?2:1);
+    let v=(T.ruby?gem:0)+(boom?Math.max(pts,c):pts+c+safe+(riv&&pos>=riv.top?riv.die:0));if(F&&riv)v+=L.last/(1+Math.exp(-(riv.me+(boom?Math.max(pts,five):pts+five)-riv.best)/Math.max(.3,L.lastSpread)));return v;};
+  const ends=pot=>{let v=0;const n=pot.length,G=[pot[n-1],pot[n-2]].filter(c=>c&&c[0]==='g');
+    if(gb===1)v=G.length*(gem+P.g);else if(gb===2)for(const c of G)v+=val(c)*P.g*left(g);else if(gb===4)v=F?0:G.length*P.g;else if(gb===5)for(const c of G)v+=F?0:val(c)*.4;else if(gb===6)v=G.length*1.2;
+    if(gb===3||g.event==='daredevil'){let w=0,s=0;for(const c of pot){if(c[0]==='w')w+=val(c);if(c[0]==='g')s+=val(c);}if(gb===3&&w===7)v+=s*P.g;if(g.event==='daredevil'&&(w===6||w===7))v+=2;}
+    if(book(g,'p')===6)for(let i=0;i+1<n;i++)if(pot[i][0]==='p')v+=val(pot[i+1]);return v;};
+  const pot=p.pot.map(acts),n=p.bag.length,spill=spilling(g,p),cnt={};if(!n)return-1;
+  for(const c of p.bag)cnt[c]=(cnt[c]||0)+1;let s=0;
+  for(const c of Object.keys(cnt).sort()){const boom=wouldFizzle(g,p,c)&&!(p.shield>0),e=actsAs(g,p,c),k=e[0],b=book(g,k),x=val(e),pos=Math.min(52,p.pos+moveOf(g,p,c)+(!spill&&k==='y'&&b===5?Math.round(avg(p)):0)),next=spill?pot:[...pot,e];
+      let v=space(pos,boom,bowlPts(p)+(spill?val(c)/2:0))+ends(next);
+      if(!boom&&!spill){
+        if(k==='k')v+=P.k;else if(k==='p')v+=b===6?1.5:b===5?.7:P.p+(b===3?Math.min(3,Math.floor(TRACK[pos].coins/10)):0);else if(k==='y')v+=b>4?.8:P.y;else if(k==='r')v+=b===6?1:b===5?0:b===2?P.r*x:P.r;else if(k==='t')v+=b===4?.3:0;
+        else if(k==='b')v+=b<3?P.b*x:b<5?P.b+(TRACK[pos].ruby?(b===3?gem:x):0):b===5?(pot.filter(q=>q[0]==='o').length>=x?x:0):gem*p.pot.slice(-x).filter(q=>q.c==='w1').length;
+      }
+      s+=v*cnt[c];}
+  return s/n-space(p.pos,false,bowlPts(p))-ends(pot);}
+// Where the rivals are, as far as anyone can see.
+function table(g,p,L){if(potsHidden(g))return null;const R=g.players.filter(q=>q!==p);let top=0,open=1,best=-1e9;
+  for(const q of R){const T=TRACK[score(q)],five=isFinal(g)?Math.floor(T.coins/5):0,busy=q.st==='draw';if(!q.boom){top=Math.max(top,q.pos);if(busy)open*=L.dieWait;}
+    best=Math.max(best,q.pts+q.rubies*.5+(q.boom?Math.max(T.pts,five):T.pts+five)+(busy?1.5:0));}
+  return{top,best,die:L.die*open,me:p.pts+p.rubies*.5};}
+function planDraw(g,p,L,brave){const r=roundNo(g);
+  if(canFlask(g,p)){let w=0;for(const x of p.pot)if(x.c[0]==='w')w+=val(x.c);if(val(lastPlaced(p))+L.flaskHeat*(w-5)>(L.flask[r]??1.5))return'flask';}
+  const lead=Math.max(0,...g.players.filter(q=>q!==p).map(q=>q.pts)),behind=L.behind[isFinal(g)?2:r<5?0:1]*Math.max(-1,Math.min(1,(lead-p.pts)/10));
+  return planGain(g,p,L)>-(L.bravery[r]??0)-behind-brave?'draw':'stop';}
 // ---- shopping
 // What each chip is worth to this bot. Only chips in the same shop are ever compared, so the scale does not matter.
 function wants(g,p,lv){
@@ -68,30 +113,31 @@ function wants(g,p,lv){
   return c=>{let v=mix===0?chipV(g,c):mix===1?learned(c):chipV(g,c)**(1-mix)*learned(c)**mix;v*=(st.likes[c[0]]??1)*(st.likes[c[1]]??1);
     for(const q of st.pairs)if(q.buy===c[0]&&(!q.version||q.version===book(g,c[0]))&&(own[q.own]||0)>=q.atLeast)v*=q.times;return v;};
 }
-function shop(g,p,lv,rand,money,most){const b=baskets(g,p,money,most),want=wants(g,p,lv),worthOf={};let bv=-1,bc=[];for(const x of shopList(g))worthOf[x.c]=want(x.c);for(const c of b){const v=c.reduce((a,x)=>a+worthOf[x]*(1+lv.slips*(rand()-.5)),0);if(v>bv){bv=v;bc=c;}}return bc;}
+function shop(g,p,lv,rand,money,most){const b=baskets(g,p,money,most),L=planOf(g,lv),want=L?planWants(g,p,lv,L):wants(g,p,lv),two=L?L.two[shopNo(g)]:1,worthOf={};let bv=-1,bc=[];for(const x of shopList(g))worthOf[x.c]=want(x.c);for(const c of b){const v=c.reduce((a,x)=>a+worthOf[x]*(1+lv.slips*(rand()-.5)),0)*(c.length>1?two:1);if(v>bv){bv=v;bc=c;}}return bc;}
 // A held chip is best used at once, while the flask can still take back a white. One that would fizzle waits: it has to be used in the end anyway.
 const useNow=(g,p)=>(p.hold||[]).findIndex(c=>!wouldFizzle(g,p,c));
 export function decide(g,i,rand=Math.random,level){
-  const p=g.players[i],lv=levelOf(level||p.bot),q=p.asks[0];
+  const p=g.players[i],lv=levelOf(level||p.bot),q=p.asks[0],L=planOf(g,lv);
+  const chipW=c=>L?planWorth(g,L,c):chipV(g,c);
   if(q){const A=v=>({t:'answer',id:q.id,v});
     switch(q.k){
       case'event':{const o=q.opts;if(q.ev==='bets')return A(String(Math.max(0,Math.min(o.length-1,Math.round(g.players.length*.3+rand()-.5)))));if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
-      case'peek':{let best=null,bv=0;q.chips.forEach((c,j)=>{const f=wouldFizzle(g,p,c);if(f)return;let v=moveOf(g,p,c)-(c[0]==='w'?val(c)*1.6:0)+(c[0]!=='w'?1:0);if(v>bv){bv=v;best=j;}});return A(best);}
+      case'peek':{let best=null,bv=0;const pw=L?L.peekWhite:1.6,pc=L?L.peekColor:1;q.chips.forEach((c,j)=>{const f=wouldFizzle(g,p,c);if(f)return;let v=moveOf(g,p,c)-(c[0]==='w'?val(c)*pw:0)+(c[0]!=='w'?pc:0);if(v>bv){bv=v;best=j;}});return A(best);}
       case'putback':return A(true);
       case'aside':return A(q.chips.map(()=>'pot'));
       case'start':{const t=TUBES[p.tube+1];const tv=!t?-1:t.pts||(t.ruby?wGem(g):t.chip?chipV(g,t.chip):0);return A(tv+.25*left(g)*(p.tube>5?1:.3)>wStart(g)?'tube':'pot');}
-      case'pick':return A([...q.opts].sort((a,b)=>chipV(g,b)-chipV(g,a))[0]);
+      case'pick':return A([...q.opts].sort((a,b)=>chipW(b)-chipW(a))[0]);
       case'boost':return A(g.cfg.tubes||left(g)>=2?q.max:0);
       // The start move is nearly always worth more. A ruby wins only when it pays for the flask late in the game, or the start cannot move.
       case'prize':{const r=p.rubies+(TRACK[score(p)].ruby?1:0);return A(p.start>=52&&!g.cfg.tubes||r===1&&!p.flask&&left(g)>0&&left(g)<3?'ruby':'start');}
       case'trade':return A(isFinal(g)?q.max:q.max>=2||left(g)<=2?q.max:0);
-      case'upgrade':{const o=q.opts.map((x,j)=>[chipV(g,x[1])-chipV(g,x[0]),j]).filter(([,j])=>g.supply[q.opts[j][1]]>0).sort((a,b)=>b[0]-a[0])[0];return A(o?o[1]:null);}
+      case'upgrade':{const o=q.opts.map((x,j)=>[chipW(x[1])-chipW(x[0]),j]).filter(([,j])=>g.supply[q.opts[j][1]]>0).sort((a,b)=>b[0]-a[0])[0];return A(o?o[1]:null);}
       case'next':{const o=q.opts.filter(c=>c[0]!=='w').sort((a,b)=>val(b)-val(a)||chipV(g,b)-chipV(g,a));return A(o[0]??null);}
       case'pay':return A(worth(g,p,Math.min(52,p.pos+3),p.boom)-worth(g,p,p.pos,p.boom)>wGem(g));
       case'back':{const o=q.opts.filter(c=>val(c)>1).sort((a,b)=>val(b)-val(a));return A(p.st==='draw'?o[0]??null:null);}
       case'hold':return A(Math.max(0,q.chips.findIndex(c=>c[0]!=='w')));
       case'spend':return A(shop(g,p,lv,rand,q.coins,2));
-      case'fizzle':return A(Array.isArray(lv.fizzle)?now(g,lv.fizzle):q.pts>=q.coins*wCoin(g)?'points':'shop');
+      case'fizzle':return A(L?q.pts<q.coins*(L.fizzle[roundNo(g)]??.2)?'shop':'points':Array.isArray(lv.fizzle)?now(g,lv.fizzle):q.pts>=q.coins*wCoin(g)?'points':'shop');
     }}
   // Bots never put a saved red (red 2) back mid-round: drawing it again only saves it again, so it can move no further and makes no other draw safer.
   if(g.phase==='draw'){
@@ -101,6 +147,7 @@ export function decide(g,i,rand=Math.random,level){
     if(p.hold?.length)return{t:'draw'}; // the held white will fizzle this pot anyway, so go as far as possible
     const r=p.shield>0?0:fizzleChance(g,p);
     const brave=STYLES[lv.style].bravery,f=lv.flask;
+    if(L)return{t:r===0?'draw':planDraw(g,p,L,brave)};
     if(canFlask(g,p)){const w=val(lastPlaced(p)),h=heat(g,p),L=limit(g,p),round=9-left(g);
       if(f==='early'?r>.18&&(w>=2||h>=L)&&(w>=2||r>.3):r>0&&w>=f.white&&round>=(f.big&&w>=3?f.big:f.from))return{t:'flask'};}
     if(lv.stop!=='odds')return{t:r<=lv.stop+brave*.1?'draw':'stop'};
