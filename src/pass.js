@@ -135,7 +135,7 @@ export function passUI(U){ // U: the shared bits of ui.js
     key:()=>on()&&S.screen==='game'?P.k+(P.k==='tbl'?'':P.i+'.'+P.seat+P.what):'',
     // The phone was put away: whatever was private is covered before anyone picks it up again.
     lock(){if(!on())return;if(S.sheet?.k==='tlook')S.sheet=null;if(P.k==='mine'){close();P.k='';P.i=-1;}},
-    roll(i){const r=E.act(S.g,+i,{t:'roll'});if(r.ok)U.save();},gems(plan){S.pass.plans[P.i]={plan,r:S.g.players[P.i].rubies,due:E.thriftPays(S.g,S.g.players[P.i])?NUM.thriftRuby:0};U.save();},
+    gems(plan){S.pass.plans[P.i]={plan,r:S.g.players[P.i].rubies,due:E.thriftPays(S.g,S.g.players[P.i])?NUM.thriftRuby:0};U.save();},
     bot:id=>{const s=find(id.slice(1));return s&&{name:s.name,set(n,lv){s.name=n;s.bot=lv;keep();},taken:n=>people().some(x=>x!==s&&x.name===n)};},
     icon(s){const p=find(s.seat);if(!p)return;p.tag=cleanTag(s.tag);p.c=s.color;p.name=cleanName(s.name)||p.name;keep();const e=document.querySelector(`[data-pn="${p.u}"]`);if(e)e.value=p.name;},
     typed(e){const s=find(e.dataset.pn);if(!s)return;s.name=cleanName(e.value);keep();U.render();}};}

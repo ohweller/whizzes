@@ -68,11 +68,13 @@ const pairWeight=(g,L,k)=>{const P=L.pairs?.[k+g.cfg.books[k]];let s=0;if(P)for(
 // What one more chip is worth, before looking at what the player owns.
 function planWorth(g,L,c){const r=shopNo(g),v=planV(g,L,c[0]);if(v&&L.value[v][c])return L.value[v][c][r]*Math.exp(pairWeight(g,L,c[0]));
   const V=L.value[1]||Object.values(L.value)[0];return chipV(g,c)*(V.b2[r]+V.r2[r])/5.7/(.35+.11*left(g));}
+// Green 6 rolls the bonus die again and again. The plans were trained without it and passed over greens 2 and 4: with these Expert wins 70% against 3 Mediums in Set 6, not 50%.
+export const GREEN6={g2:1.5,g4:3};
 function planWants(g,p,lv,L){const own={},st=STYLES[lv.style],two=g.players.length===2;for(const c of ownBag(p))own[c[0]]=(own[c[0]]||0)+1;
   return c=>{const k=c[0],v=planV(g,L,k);let e=0;
     if(k==='k'){const[m,s]=blackStand(g,p);e=Math.log((two?L.black2:L.black)[m*6+s]);}
     if(v){if(k!=='k')e-=L.fade[v][k]*Math.min(5,own[k]||0);const W=L.with[v][k];for(const z in W)e+=W[z]*Math.min(5,own[z]||0);}
-    let x=planWorth(g,L,c)*Math.exp(e)*(st.likes[k]??1)*(st.likes[c[1]]??1);
+    let x=(lv.brain&&GREEN6[c]&&book(g,'g')===6?GREEN6[c]:1)*planWorth(g,L,c)*Math.exp(e)*(st.likes[k]??1)*(st.likes[c[1]]??1);
     for(const q of st.pairs)if(q.buy===k&&(!q.version||q.version===book(g,k))&&(own[q.own]||0)>=q.atLeast)x*=q.times;return x;};}
 // The average gain from one more chip, as drawGain, with the plan's weights.
 export function planGain(g,p,L,riv=table(g,p,L)){

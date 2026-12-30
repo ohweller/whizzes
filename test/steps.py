@@ -21,8 +21,7 @@ JS=r'''([seed,exp,hot])=>{let z=seed;const R=n=>{z=(z*48271)%2147483647;return z
  const look=(r,from,to,when,tubeFrom)=>{const h=JSON.parse(JSON.stringify(g)),say=(...x)=>bad.push([seed,when,'round '+r,...x]);Object.assign(S,{screen:'game',net:false,g:h,res:r-1,dice:r-1,di:0,anim:null,sheet:null,intro:r,cart:[],plan:[]});redraw();
   let run=[...from],k=0;const sheet=()=>document.querySelector('.sheet');
   while(sheet()?.querySelector('.plan')&&k++<20){const T=sheet().getAttribute('aria-label');if(hot&&k===1&&T!=='Essence')say(T,'essence is not the first step');seen[T]=(seen[T]||0)+1;
-   if(sheet().querySelector('.dice')){const names=$$('.dcol .dwho b').map(e=>e.textContent),mine=!!sheet().querySelector('button.dbox');
-     if(mine){const t=num($$('.stot .srun')[0]);if(t!==run[0])say(T,'my total gives the roll away',t,run[0]);tap('roll');if(sheet().querySelector('button.dbox'))say(T,'could not roll');}
+   if(sheet().querySelector('.dice')){const names=$$('.dcol .dwho b').map(e=>e.textContent),mine=!!sheet().querySelector('.cube.roll');if(mine!==names.includes('You'))say(T,'only my own die tumbles');
      $$('.dcol').forEach((c,i)=>{const w=names[i],j=w==='You'?0:+w.slice(1);run[j]+=pts(c.querySelector('.dgot .sr'));});
      const t=$$('.stot .srun').map(num);if(t.join()!==run.join())say(T,t,'not',run);if($$('.stot .ahead').length!==(Math.max(...run)?run.filter(x=>x===Math.max(...run)).length:0))say(T,'leader not marked');}
    else{const L=$$('.srow li,.crow');if(L.length!==n)say(T,'players missing');L.forEach((e,i)=>{for(const z of e.querySelectorAll('.spay,.prz,.ccell.paid b'))run[i]+=pts(z);const t=num(e.querySelector('.srun'));if(t!==run[i])say(T,'P'+i,'says',t,'should be',run[i],e.innerText.replace(/\s+/g,' '));});}

@@ -77,3 +77,6 @@ test('in a room, the host\'s choice reaches every phone',()=>{
     h.create({rounds:9,books:{g:1,b:1,r:1,y:1,p:1},events:false,twists:{},coach});W.run(500);b.join(h.code);W.run(9000);A.equal(b.coach,coach,'the lobby says so');h.start();W.run(3000);
     A.equal(h.X.g.cfg.coach,coach);A.equal(b.X.g.cfg.coach,coach);}
 });
+test('the easy plans: real chips for that Set, and they win at least an even share against Mediums',async()=>{const {EASY,EASY_WIN}=await import('../src/easyplan.js');const {execFileSync}=await import('node:child_process');
+  for(const s in EASY.buy)for(const L of EASY.buy[s]){A.equal(new Set(L).size,L.length);for(const c of L)A.ok(/^(o1|k1|p1|[gbry][124])$/.test(c)||s>4&&/^(t1|o6)$/.test(c),s+c);}
+  for(const m of execFileSync('node',['tools/easyplan.mjs','400'],{encoding:'utf8'}).matchAll(/Set (\d): easy plan ([\d.]+)/g))A.ok(Math.abs(+m[2]-EASY_WIN[m[1]])<9,m[0]);});

@@ -127,18 +127,17 @@ def bets_wait(b):
     k.context.close();wait(h,"__whizz.F.room.X.away.includes(2)",30000);h.evaluate("__whizz.F.room.playFor(2,true)");wait(h,"__whizz.S().g.players[2].bet!=null",15000);h.click('.guess .b:nth-child(1)');wait(g,"__whizz.S().g.phase==='draw'&&__whizz.S().g.players.every(p=>p.bet!=null)")
 @case
 def die_tie(b):
-    # two people tie: each taps their own die, a refresh keeps the roll, and someone who never taps does not hold up the other
+    # two people tie: my own die tumbles, for the other I just see the prize. Nobody has to tap, nobody waits, and a refresh changes nothing
     h,c=new(b);g=join(b,c,'Sam');begin([h,g]);finish_round(h,[h,g])
-    for p in(h,g):wait(p,"document.querySelectorAll('.sheet .cube').length===2")
-    a=g.evaluate(TOT);assert g.evaluate("document.querySelectorAll('.cube.idle').length")==2;assert not g.query_selector('[data-a=dice]');g.click('.sheet footer [data-a=roll]');wait(h,"document.querySelectorAll('.cube.roll').length===1");wait(g,"document.querySelectorAll('.cube.roll').length===1")
-    f=g.evaluate("(__whizz.S().g.players[1].rep.find(r=>r.k==='die')).f");gain={'pt1':1,'pt2':2}.get(f,0);assert g.evaluate(TOT)[1]==a[1]+gain
-    g.reload();wait(g,"document.querySelectorAll('.sheet .cube').length===2");assert g.evaluate("document.querySelectorAll('.cube.roll').length")==1,'the roll was forgotten'
-    wait(g,"!!document.querySelector('.sheet [data-a=dice]')",13000);assert not g.query_selector('.cube.idle')
+    for p in(h,g):
+        wait(p,"document.querySelectorAll('.sheet .cube').length===2");assert p.evaluate("document.querySelectorAll('.cube.roll').length")==1 and p.evaluate("document.querySelectorAll('.dgot').length")==2;assert p.query_selector('.sheet [data-a=dice]') and not p.query_selector('[data-a=roll]')
+        assert p.evaluate("[...document.querySelectorAll('.dcol')].every(e=>!!e.querySelector('.cube.roll')===(e.querySelector('.dwho b').textContent==='You'))")
+    a=g.evaluate("[...document.querySelectorAll('.dgot .sr')].map(e=>e.textContent).join()");g.reload();wait(g,"document.querySelectorAll('.sheet .cube').length===2");assert a==g.evaluate("[...document.querySelectorAll('.dgot .sr')].map(e=>e.textContent).join()")
 @case
 def die_then_buy(b):
-    # roll, skip, on to the stall and buy at once, with a slow line: the buy must still go through
-    h,c=new(b);g=join(b,c,'Sam');begin([h,g]);finish_round(h,[h,g],"P.forEach(p=>{p.pos=20;p.pot[0].at=20;})");wait(g,"!!document.querySelector('.sheet footer [data-a=roll]')");g.wait_for_timeout(350)
-    g.evaluate("()=>{const l=__whizz.F.room.link,s=l.send.bind(l);l.send=m=>setTimeout(()=>s(m),5000)}");g.click('.sheet footer [data-a=roll]');g.click('.sheet [data-a=skipst]');g.wait_for_timeout(330);g.evaluate("()=>document.querySelector('.sheet [data-a=seen]')?.click()");g.wait_for_timeout(330)
+    # skip, on to the stall and buy at once, with a slow line: the buy must still go through
+    h,c=new(b);g=join(b,c,'Sam');begin([h,g]);finish_round(h,[h,g],"P.forEach(p=>{p.pos=20;p.pot[0].at=20;})");wait(g,"!!document.querySelector('.sheet [data-a=skipst]')");g.wait_for_timeout(350)
+    g.evaluate("()=>{const l=__whizz.F.room.link,s=l.send.bind(l);l.send=m=>setTimeout(()=>s(m),5000)}");g.click('.sheet [data-a=skipst]');g.wait_for_timeout(330);g.evaluate("()=>document.querySelector('.sheet [data-a=seen]')?.click()");g.wait_for_timeout(330)
     g.evaluate("__whizz.S().cart=['o1']");g.evaluate("document.querySelector('[data-a=buy]').click()");wait(g,"__whizz.S().g.players[1].cart?.join()==='o1'||__whizz.S().g.players[1].bought?.join()==='o1'",25000);assert g.evaluate("document.querySelector('#toast').className")!='on',g.inner_text('#toast')
 @case
 def scores_hidden(b):
@@ -165,12 +164,6 @@ def die_host_leaves(b):
     # the host leaves without rolling: the next host carries on, a bot has the seat, and nobody waits for that die
     h,c=new(b);g=join(b,c,'Sam');k=join(b,c,'Jo');begin([h,g,k]);finish_round(h,[h,g,k]);wait(g,"document.querySelectorAll('.sheet .cube').length===3");wait(k,"document.querySelectorAll('.sheet .cube').length===3");h.evaluate("__whizz.F.ACT.leaveroom()")
     wait(g,"__whizz.F.room.isHost||__whizz.F.room.X.host!==0",40000);wait(k,"__whizz.F.room.link||__whizz.F.room.isHost",40000)
-    for p in(g,k):
-        wait(p,"!!document.querySelector('.sheet footer [data-a=roll]')",9000)
-        for _ in range(30):
-            if p.evaluate("(m=>m.rolled===__whizz.S().g.round)(__whizz.S().g.players[__whizz.F.room.seat])"):break
-            p.evaluate("document.querySelector('.sheet footer [data-a=roll]')?.click()");p.wait_for_timeout(400)
-    for p in(g,k):wait(p,"!document.querySelector('.cube.idle')",9000)
     play([g,k],lambda S:all(s.get('r',0)>=2 for s in S),60)
 if __name__=='__main__':
     bad=0

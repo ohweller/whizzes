@@ -1,5 +1,6 @@
 // The Tips page, the Practice puzzles, and the coach's words on the game screens. ui.js hands in the shared bits.
 import {BUYS,BUY_GAMES,HABITS} from './tipsdata.js';
+import {EASY,EASY_WIN,EASY_GAMES} from './easyplan.js';
 import {PUZZLES} from './puzzles.js';
 import {TRACK,BOOKS,COLOURS,SET_NAMES} from './data.js';
 import * as E from './engine.js';
@@ -28,7 +29,7 @@ export function buyPuzzles(){
 }
 export function tipsUI(U){ // U: S,ic,btn,chip,st,esc,sheet,cfg,held,mi,save
   const{S,ic,btn,chip,st,sheet}=U;
-  const T=()=>S.tp??={tab:'tips',set:[1,2,3,4].find(n=>['g','b','r','y','p'].every(k=>U.cfg().books[k]===n))||1,round:1};
+  const T=()=>S.tp??={tab:'tips',set:[1,2,3,4,5,6].find(n=>['g','b','r','y','p'].every(k=>U.cfg().books[k]===n))||1,round:1};
   const seg=(a,o,v,l)=>`<div class="seg" role="group" aria-label="${l}">${o.map(([k,t])=>`<button data-a="${a}:${k}" class="${String(v)===String(k)?'on':''}" aria-pressed="${String(v)===String(k)}">${t}</button>`).join('')}</div>`;
   const basket=(b,z=34)=>`<span class="tb" role="img" aria-label="${basketName(b)}">${b.map(c=>chip(c,z)).join('')}</span>`;
   const plus=n=>`${n>0?'+':n<0?'−':''}${whole(n)}`;
@@ -36,11 +37,20 @@ export function tipsUI(U){ // U: S,ic,btn,chip,st,esc,sheet,cfg,held,mi,save
     return`<table class="tt"><thead><tr><th scope="col">Coins</th><th scope="col">Best buy</th><th scope="col">Extra wins</th></tr></thead><tbody>${Object.keys(BUYS[s][r]).map(c=>{const row=buyRow(s,r,c),ties=row.slice(1).filter(x=>x.tie),more=ties.length-2;
       return`<tr><th scope="row">${st('coin',c)}</th><td>${ties.length?'<small>Too close to call</small>':''}<span class="tbs">${[row[0],...ties.slice(0,2)].map(x=>basket(x.b)).join('<em>or</em>')}</span>${more>0?`<small>and ${more} more</small>`:''}</td><td><b>${plus(row[0].win)}</b></td></tr>`;}).join('')}</tbody></table>`;}
   function tips(t){
-    return`<h3>Chip rules</h3>${seg('tpset',[1,2,3,4].map(n=>[n,'Set '+n]),t.set,'Chip set')}<p class="note">${SET_NAMES[t.set]}. Tips are only for games that use one Set for every color.</p>
-    <h3>What to buy in round</h3>${seg('tpround',[1,2,3,4,5,6,7,8].map(n=>[n,n]),t.round,'Round')}
-    ${buyTable(t.set,t.round)}<p class="note">Extra wins in 100 games, next to buying nothing that round. Coin counts that hardly ever came up are left out.</p>
-    <h3>Simple rules</h3><p class="note">The number is wins gained or lost in 100 games.</p><div class="trs">${simpleRules(t.set).map(r=>`<div class="tr1"><b class="n ${r.v<0?'neg':''}">${r.close?'0':plus(r.v)}</b><span><b>${r.t}</b><span>${r.close?'Too close to call. ':''}${r.d}</span></span></div>`).join('')}</div>
-    <h3>How we tested</h3><div class="how1"><p>A computer played these games, not people.</p><p>Every game had 4 players: 1 strong computer player and 3 computer rivals of mixed skill. With 4 players, winning 25 in 100 is an even share.</p><p>Games had 9 rounds, with no event cards and no prize tubes.</p><p><b>Buys:</b> ${num(BUY_GAMES)} games for each coin count. Each buy was played to the end from the same spot.</p><p><b>Simple rules:</b> 40,000 to 60,000 whole games for each one, changing one habit at a time.</p><p>Friends may play in other ways, so treat these as good hints, not promises.</p></div>`;}
+    const P=EASY,b=P.buy[t.set],pc=x=>Math.round(100*x)+'%',card=(n,when,rules,buy)=>`<div class="tpart"><i>${n+1}</i><div><small>${when}</small><b>${PARTS[n].t}</b><p>${PARTS[n].s}</p><ul>${rules.map(x=>`<li>${x}</li>`).join('')}</ul>${buy?`<p class="tl">Buy the first one you can afford, then the next one that fits:</p><span class="tbs">${buy.map(c=>chip(c,36)).join('<em>›</em>')}</span>`:''}</div></div>`;
+    const stop=j=>`Get to space ${P.goal[j]} first. Until then, only stop if the chance to fizzle is over ${pc(P.before[j])}.`,after=j=>`Past space ${P.goal[j]}, stop when it is over ${pc(P.after[j])}.`;
+    return`<h3>Chip rules</h3>${seg('tpset',[1,2,3,4,5,6].map(n=>[n,n]),t.set,'Chip set')}<p class="note">Set ${t.set}: ${SET_NAMES[t.set]}${t.set>4?', with the expansion':''}.</p>
+    <h3>The whole plan</h3>
+    ${card(0,'Rounds 1 to 3',[stop(0),after(0),'If you fizzle, go shopping.'],b[0])}
+    ${card(1,'Rounds 4 to 6',[stop(1),after(1),'If you fizzle, still go shopping.'],b[1])}
+    ${card(2,'Rounds 7 and 8',[stop(2),after(2),'On a ruby space, stop unless the risk is tiny.','If you fizzle, take the points.'],b[2])}
+    ${card(3,'Last round',['Use your flask on the first white that brings any risk.','Ahead of everyone? Stop.',`Behind? Keep drawing, up to about ${pc(P.behind)}.`],null)}
+    <div class="tpart x"><div><b>All game</b><ul><li>Spend rubies on your start space. Fill the flask only after round 7.</li><li>Before the last round, save your flask for a white 2 or 3 in round 7 or 8.</li><li>Two black chips are enough.</li></ul></div></div>
+    <p class="note">A computer that knew only this page won ${EASY_WIN[t.set]} of 100 games against 3 Medium players. An even share is 25. The coach plays better still, because it works out every draw.</p>
+    <h3>With the expansion</h3><div class="tpart x"><div><b>Essence</b><ul><li>Buy colors you do not have yet. Each different color in your pot is 1 essence.</li><li>Pick any neighbor you like. In our tests they all win about the same.</li><li>In the last round every essence is a point, so colors matter most then.</li></ul></div></div><div class="tpart x"><div><b>Favors</b><ul><li>One you never use is 2 points, so only use it when it earns more.</li><li>Auctioneer: save it for a chip that costs 14 or more.</li><li>Junk Hauler: use it around round 4, so you get all 4 rounds.</li><li>Fire Chief: use it when you are about to stop.</li></ul></div></div>
+    ${t.set>4?'':`<details class="tdet" data-k="td1"><summary>What to buy with each number of coins</summary>${seg('tpround',[1,2,3,4,5,6,7,8].map(n=>[n,n]),t.round,'Round')}${buyTable(t.set,t.round)}<p class="note">Extra wins in 100 games, next to buying nothing that round. Coin counts that hardly ever came up are left out.</p></details>
+    <details class="tdet" data-k="td2"><summary>What each habit is worth</summary><p class="note">The number is wins gained or lost in 100 games.</p><div class="trs">${simpleRules(t.set).map(r=>`<div class="tr1"><b class="n ${r.v<0?'neg':''}">${r.close?'0':plus(r.v)}</b><span><b>${r.t}</b><span>${r.close?'Too close to call. ':''}${r.d}</span></span></div>`).join('')}</div></details>`}
+    <details class="tdet" data-k="td3"><summary>How we tested</summary><div class="how1"><p>A computer played these games, not people.</p><p>Every game had 4 players: 1 strong computer player and 3 computer rivals of mixed skill. With 4 players, winning 25 in 100 is an even share.</p><p>Games had 9 rounds, with no event cards and no prize tubes.</p><p><b>Buys:</b> ${num(BUY_GAMES)} games for each coin count. Each buy was played to the end from the same spot.</p><p><b>Simple rules:</b> 40,000 to 60,000 whole games for each one, changing one habit at a time.</p><p>Friends may play in other ways, so treat these as good hints, not promises.</p></div></details>`;}
   /* practice */
   function next(){
     const P=S.pz??={n:0,right:0};if(!P.draw?.length)P.draw=shuffled(PUZZLES);if(!P.buy?.length)P.buy=shuffled(buyPuzzles());
