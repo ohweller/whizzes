@@ -213,7 +213,8 @@ function place(g,p,c,sh){
   else{
     const e=actsAs(g,p,c),x={c,at:0,from:p.pos};let m=moveOf(g,p,c);p.dbl=false;
     if(e[0]==='y'&&book(g,'y')===5&&p.bag.length){x.plus=takeNext(g,p);m+=val(x.plus);putBack(g,p,x.plus);}
-    x.at=p.pos=Math.min(MAX_POS,p.pos+m);if(d)x.d=d;if(e!==c)x.as=e;p.pot.push(x);
+    x.at=p.pos=Math.min(MAX_POS,p.pos+m);if(d)x.d=d;if(e!==c)x.as=e;if(!p.fresh&&p.pot.length)x.nf=1; // nf: something else came between this chip and the one before it
+    p.pot.push(x);
   }
   p.placed++;p.fresh=true;
   if(g.event==='treasure'&&!p.found&&!boom&&!spill&&score(p)===g.foot)p.found=1;
@@ -425,7 +426,8 @@ function act1(g,i,a){
   if(g.cfg.essence&&a.t==='near')return askNeighbor(g,p);
   if(g.phase==='draw'){
     if(p.st!=='draw')return no('You have finished');
-    if(a.t==='flask'){if(!canFlask(g,p))return no('Flask not usable now');if(p.bowl?.length)putBack(g,p,p.bowl.pop());else{const x=p.pot.pop();putBack(g,p,x.c);p.pos=x.from+(p.up||0);p.dbl=!!x.d;}p.flask=false;p.fresh=false;p.placed--;g.n++;return{ok:true};}
+    if(a.t==='flask'){if(!canFlask(g,p))return no('Flask not usable now');if(p.bowl?.length){putBack(g,p,p.bowl.pop());p.fresh=false;}else{const x=p.pot.pop();putBack(g,p,x.c);p.pos=x.from+(p.up||0);p.dbl=!!x.d;p.fresh=p.pot.length>0&&!x.nf;}p.flask=false; // as if that white was never drawn: the chip before it is the last one again
+      p.placed--;g.n++;return{ok:true};}
     if(a.t==='use'){if(p.ready)return no('Waiting for the others');if(!Number.isInteger(a.i)||!p.hold?.[a.i])return no('No such chip');useHeld(g,p,a.i);g.n++;flow(g);return{ok:true};}
     if(a.t==='rebag'){if(p.ready)return no('Waiting for the others');if(book(g,'r')!==2||!Number.isInteger(a.i)||!p.aside[a.i])return no('No such chip');putBack(g,p,p.aside.splice(a.i,1)[0]);g.n++;return{ok:true};}
     if(a.t==='shake'){if(p.ready)return no('Waiting for the others');if(p.bag.length<2)return no('Nothing to shake');if(p.seen&&p.lock)return no('Draw the chip you saw first');shuffleBag(g,p);g.n++;return{ok:true};}

@@ -16,7 +16,7 @@ import {fresh} from './fresh.js';
 import {passUI} from './pass.js';
 import {essenceUI,FLASK} from './essenceui.js';
 import {HELPERS,TYPES,typeKeys} from './essence.js';
-export const VERSION='1.0.1';
+export const VERSION='1.0.2';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('whizzes.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('whizzes.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('whizzes.'+k)}catch{}}};
 const NAMES=['Odo','Pim','Vesna','Bram'],rname=i=>typeof cfg.names?.[i]==='string'&&cfg.names[i]||NAMES[i];

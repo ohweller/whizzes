@@ -35,7 +35,7 @@ function table(g,p){
   const pull=bag=>{const j=roll(bag.length),c=bag[j];bag[j]=bag[bag.length-1];bag.pop();return c;};
   const peek=(s,bag,v)=>{const l=[];while(l.length<v&&bag.length)l.push(pull(bag));let b=-1,bv=0;for(let i=0;i<l.length;i++){const c=l[i],w=c>>3===W;if(w&&(c&7)>s.room)continue;const x=move(s,c)-(w?(c&7)*2:-1.3);if(x>bv){bv=x;b=i;}}
     for(let i=0;i<l.length;i++)if(i!==b)bag.push(l[i]);if(b>=0)take(s,l[b],bag);else s.fresh=false;};
-  const unflask=(s,bag)=>{const c=s.a;s.pos=s.from;s.dbl=s.wasDbl;s.a=s.z;s.z=-1;s.w-=c&7;s.room+=c&7;s.n[W]--;s.chips--;s.flask=false;s.fresh=false;bag.push(c);};
+  const unflask=(s,bag)=>{const c=s.a;s.pos=s.from;s.dbl=s.wasDbl;s.a=s.z;s.z=-1;s.w-=c&7;s.room+=c&7;s.n[W]--;s.chips--;s.flask=false;s.fresh=s.a>=0;bag.push(c);};
   const chance=(s,bag)=>{if(s.shield>0||!bag.length)return 0;let n=0;for(const c of bag)if(c<8&&c>s.room)n++;return n/bag.length;};
   // The final total, as total*100+space so that ties break as in the rules. Black and the bonus die depend on the others: see key().
   const end=s0=>{let s=s0;if(s.aside.length){s=copy(s0);for(const c of s0.aside)add(s,c);}

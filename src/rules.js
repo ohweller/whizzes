@@ -54,6 +54,7 @@ export const RULES=[
   {id:'flask',title:'The flask',lines:[
     'Just drew a white you do not want? The flask puts it back in your bag, and you move back too.',
     'It only works on the chip you just drew. It cannot undo a fizzle.',
+    'It is as if you never drew that white. The chip before it counts as your last one again.',
     'It is empty after one use. Refill it for 2 rubies at the end of a round.']},
   {id:'shake',title:'Shaking the bag',lines:[
     'Shake mixes up the chips left in your bag. You can do it whenever it is your choice to draw or stop.',

@@ -106,7 +106,7 @@ function peek(s,d,L){keys(s,d);const a=KA,b=KB,at=a&TN-1;if(TG[at]===GEN&&TA[at]
   if(v===1){for(const x of l)r+=x[1]*max(none,x[0]);r/=s.n;}else{l.sort((x,y)=>x[0]-y[0]);let le=0,last=0;const all=choose(s.n,v);for(const x of l){le+=x[1];const f=choose(le,v)/all;r+=(f-last)*max(none,x[0]);last=f;}}
   s.pk=v;TG[at]=GEN;TA[at]=a;TB[at]=b;TV[at]=r;return r;}
 function drawing(s,d,L){let r=0;for(let c=0;c<18;c++){const n=s.rem[c];if(n)r+=n*place(s,c,less(d),L);}return r/s.n;}
-function flasked(s,d,L){const t=POOL[L].from(s),v=s.l1;put(t,W1+v-1);t.ws-=v;t.pos-=v*(s.dw?2:1)+(v===1&&D.V.r===4&&reds(s)?1:0);t.dbl=s.dw;t.dw=0;t.l1=t.l2;t.l2=t.l3;t.l3=0;t.fresh=0;t.fl=0;if(D.V.r!==3&&t.l1<4)t.l1=0;return value(t,d,L+1);}
+function flasked(s,d,L){const t=POOL[L].from(s),v=s.l1;put(t,W1+v-1);t.ws-=v;t.pos-=v*(s.dw?2:1)+(v===1&&D.V.r===4&&reds(s)?1:0);t.dbl=s.dw;t.dw=0;t.l1=t.l2;t.l2=t.l3;t.l3=0;t.fresh=1;t.fl=0;if(D.V.r!==3&&D.V.y!==1&&t.l1<4)t.l1=0;return value(t,d,L+1);}
 // Past the look-ahead: play on with whites as they are and every other chip as an average one. Rough, but it sees all the way to the end of the pot.
 let TS0=null,TID=0,TM=8,TK=0,TP=0;
 function tailLeaf(px,boom){const s=TS0,pos=min(52,px+4>>3),id=(pos|pos<<6|boom<<12|TP<<20|min(15,TK)<<22|s.fl<<26)+(s.xp|s.xr<<8)*134217728;let r=D.leaf.get(id);if(r===undefined){r=D.fn({up:0,pos,dpos:pos,boom,saved:0,out:1,ws:0,kk:TK,gl:0,gv:0,pm:TP,xp:s.xp,xr:s.xr},s.fl);D.leaf.set(id,r);}return r;}
