@@ -3,7 +3,7 @@ import {BUYS,BUY_GAMES,HABITS} from './tipsdata.js';
 import {PUZZLES} from './puzzles.js';
 import {TRACK,BOOKS,COLOURS,SET_NAMES} from './data.js';
 import * as E from './engine.js';
-import {hint,warn,buyRow,basketName,chipName} from './coach.js';
+import {hint,warn,plan,goal,PARTS,buyRow,basketName,chipName} from './coach.js';
 const num=n=>n.toLocaleString('en-US'),whole=n=>Math.round(Math.abs(n)),wins=n=>`${n} ${n===1?'win':'wins'}`;
 const range=(id,s)=>HABITS[id][s];
 // The short rules. Each number comes straight from HABITS (whole games) or BUYS, for the Set on show.
@@ -65,18 +65,25 @@ export function tipsUI(U){ // U: S,ic,btn,chip,st,esc,sheet,cfg,held,mi,save
     return`<div class="pz card" data-k="pz${P.n}">${P.q.buy?buyPuzzle(P.q,P):drawPuzzle(P.q,P)}</div><p class="note mid">${done?`${P.right} of ${done} right so far`:'No timer. Have a go.'}</p>
       <div class="dock">${btn('pznext',P.pick?'Next puzzle':'Skip',P.pick?'go':'')}</div>`;}
   /* the coach on the game screens. It is part of the game's own settings, so in a room only the host can turn it on, for everyone. */
-  const on=()=>S.g?.cfg.coach===true,line=h=>`<button class="coach" data-a="coach" aria-label="Coach: ${h.b}. ${h.t}. Tap for more"><b>Coach: ${h.b}</b><span>${h.t}</span></button>`;
+  const on=()=>S.g?.cfg.coach===true,line=h=>`<button class="coach" data-a="coach" aria-label="Coach: ${h.b}. ${h.t}. Tap for more"><small>${planName()}</small><b>${h.b}</b><span>${h.t}</span><em>Why?</em></button>`,planName=()=>`Plan: ${plan(U.stock(S.g),U.mi()).t}`;
+  const parts=n=>`<ol class="cparts">${PARTS.map((x,j)=>`<li class="${j===n?'on':j<n?'done':''}"><i>${j+1}</i><span>${x.t}</span></li>`).join('')}</ol>`;
   const now=()=>on()?hint(U.stock(S.g),U.mi()):null;
   const GO={draw:['Stop here','stopyes','Draw anyway','drawyes'],stop:['Draw','drawyes','Stop anyway','stopyes'],buy:['Look again','close','Buy it anyway','buyyes'],empty:['Keep shopping','close','Leave','buyyes'],answer:['Go back','close','Do it anyway','coachgo']};
   const api={
     view:()=>{const t=T();return`<div class="page tips"><header class="top"><button class="close" data-a="tipsx" aria-label="Close">${ic('x')}</button><h1 class="disp">${t.tab==='tips'?'Tips':'Practice'}</h1></header>${seg('tptab',[['tips','Tips'],['practice','Practice']],t.tab,'Page')}${t.tab==='tips'?tips(t):practice()}</div>`;},
     strip:()=>{const h=now();return h?line(h):on()&&S.g.phase==='draw'?'<div class="coach off"></div>':'';},
     ask:html=>{const h=now();return h&&S.g.players[U.mi()].asks.length?html.replace('<div class="sb">',()=>'<div class="sb">'+line(h)):html;},
-    setup:room=>{const k=room?'coachAll':'coach',v=!!U.cfg()[k];return`<button class="tog" data-a="tog:${k}" role="switch" aria-checked="${v}"><span><b>Coach${room?' for everyone':''}</b><small>${room?'Every player gets hints and warnings':'Quiet hints, and a warning before bad moves'}</small></span><i class="${v?'on':''}"></i></button>`;},
+    setup:room=>{const k=room?'coachAll':'coach',v=!!U.cfg()[k];return`<button class="tog" data-a="tog:${k}" role="switch" aria-checked="${v}"><span><b>Coach${room?' for everyone':''}</b><small>${room?'Every player gets a plan, hints and warnings':'A plan for each round, hints, and a warning before bad moves'}</small></span><i class="${v?'on':''}"></i></button>`;},
     menu:()=>S.net?(on()?'<p class="note">The host turned the coach on for everyone.</p>':''):`<button class="tog" data-a="coachtog" role="switch" aria-checked="${on()}"><span><b>Coach</b><small>Quiet hints, and a warning before bad moves</small></span><i class="${on()?'on':''}"></i></button>`,
     sheet(s){
       if(s.w){const[a,b,c,d]=GO[s.w];return sheet(s.t,`<p class="lead">${s.d}</p>`,{key:'warn',foot:btn(b,a,'go')+btn(d,c)});}
-      const h=now();return sheet('Coach',`${h?`<p class="lead"><b>${h.b}.</b> ${h.t}.</p>`:'<p class="lead">No hint right now.</p>'}<p>The coach counts the chips left in your bag. It never knows which one comes next.</p><p>When it says points, it also counts what your coins and rubies are worth.</p><p>Shop hints come from computer games with 4 players.</p>${S.net?'<p class="note">The host turned the coach on for everyone.</p>':''}`,{key:'coach',foot:btn('close','OK','go')+(S.net?'':btn('coachtog','Turn coach off'))});},
+      const h=now(),G=U.stock(S.g),i=U.mi(),P=plan(G,i),o=goal(G,i);
+      return sheet('Coach',`${h?`<div class="cnow"><small>Right now</small><b>${h.b}</b><p>${h.t}.</p>${h.x?`<p class="note">${h.x}</p>`:''}</div>`:''}
+        ${o&&(o.now||o.next)?`<h3>What you are drawing for</h3><ul class="cgoal">${o.now?`<li><span>Stop here</span>${st('coin',o.coins)}${basket(o.now)}</li>`:''}${o.next?`<li><span>${o.more} ${o.more===1?'space':'spaces'} more</span>${st('coin',o.then)}${basket(o.next)}</li>`:''}</ul>`:''}
+        <h3>The plan</h3>${parts(P.n)}<p>${P.d}</p>${P.more.map(x=>`<p>${x}</p>`).join('')}
+        <p class="note">The coach plays like our best computer player. It counts the chips in your bag, but never knows which one comes next.${S.net?' The host turned it on for everyone.':''}</p>`,{key:'coach',c:'tall',foot:btn('close','OK','go')+(S.net?'':btn('coachtog','Turn coach off'))});},
+    // At the start of every round: where we are in the game, and the one idea for now.
+    intro(){if(!on())return'';const P=plan(U.stock(S.g),U.mi());return`<div class="cplan"><small>Coach's plan</small>${parts(P.n)}<b>${P.t}</b><p>${P.d}</p>${P.more.length?`<p>${P.more[0]}</p>`:''}</div>`;},
     // With the coach on, its warnings stand in for the plain "are you sure" checks.
     wrap(A){
       const was={draw:A.draw,stop:A.stop,buy:A.buy,ans:A.ans};

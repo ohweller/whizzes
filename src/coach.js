@@ -1,16 +1,24 @@
-// The coach. It works out odds from what the player can see: never the order of the bag, the seed or the coming event cards.
-import {TRACK} from './data.js';
+// The coach. It says what Expert would do in your seat, in every kind of game, and why. Like Expert it goes by what everyone can see:
+// never the order of the bag, the seed or the coming event cards.
+import {TRACK,BOOKS} from './data.js';
 import {BUYS,VALUES} from './tipsdata.js';
 import * as E from './engine.js';
+import {decide} from './bots.js';import {HELPERS,POWERS} from './essence.js';import {PEOPLE} from './people.js';
+const personOf=k=>PEOPLE[Object.keys(POWERS).indexOf(k)];
 const {val,has,isFinal}=E,plural=(n,w)=>`${n} ${n===1?w:w==='ruby'?'rubies':w+'s'}`;
 const NAME={w:'white',o:'pumpkin',g:'green',b:'blue',r:'red',y:'yellow',p:'purple',k:'black',t:'locoweed'};
 export const chipName=c=>['o','k','p','t'].includes(c[0])&&c[1]==='1'?NAME[c[0]]:`${NAME[c[0]]} ${c[1]}`;
 export const basketName=l=>l.length?l.map(chipName).join(' and '):'nothing';
-// Everything below is given this view and nothing else. The bag is sorted, so its order cannot leak out.
+// Everything below is given this view and nothing else. Bags are sorted, so no order can leak out. Only chips you were shown keep their place.
+// What a rival owns is no secret, as everyone sees what they buy. If pots are hidden, what is in a rival's pot goes back with the rest.
 export function look(g,i){
-  const p=g.players[i];
-  return structuredClone({cfg:g.cfg,event:g.event,round:g.round,phase:g.phase,supply:g.supply,players:g.players.map((q,j)=>j===i?{...q,bag:[...q.bag].sort()}:{id:j})});
+  const hide=E.potsHidden(g),order=(b,n=0)=>[...b.slice(0,b.length-n).sort(),...(n?b.slice(-n):[])];
+  return structuredClone({cfg:g.cfg,event:g.event,round:g.round,phase:g.phase,step:g.step,ess:g.ess,near:g.near,helpers:g.helpers,foot:g.foot,beat:g.beat,supply:g.supply,seed:0,rc:g.rc.map(()=>0),deck:[],players:g.players.map((q,j)=>j===i?{...q,bag:order(q.bag,q.seen||0)}
+    :hide?{...q,bag:order([...q.bag,...q.pot.map(x=>x.c)]),pot:[],pos:q.start,st:'draw',boom:false,hold:[],bowl:[],asks:[]}:{...q,bag:order(q.bag)})});
 }
+// Expert's move in this seat. The last one is kept, because the screen asks again and again.
+let was='',is=null;
+export function best(g,i){const k=i+JSON.stringify(g);if(k!==was){was=k;try{is=decide(g,i,()=>.5,'ace');}catch{is=null;}}return is;}
 const left=g=>g.cfg.rounds-g.round;
 const wCoin=g=>isFinal(g)?.2:Math.min(.62,.22+.05*left(g)),wGem=g=>isFinal(g)?.5:.55+.07*left(g);
 // What a space is worth in points, with coins and rubies turned into points. This is the sum the simulator tested.
@@ -49,9 +57,14 @@ export function drawOdds(g,p){
   return{fizz,gain,shield:p.shield>0,go:!full&&(fizz===0||gain>LINE(g)),full};
 }
 const pct=x=>`${Math.min(99,Math.max(1,Math.round(100*x)))}%`;
-export function gainText(v){const n=Math.round(Math.abs(v));return n<1?'comes out about even':`${v>0?'gains':'loses'} about ${plural(n,'point')}`;}
-const oddsText=o=>o.shield?'Your shield covers this draw':o.fizz?`${pct(o.fizz)} to fizzle, ${gainText(o.gain)}`:'Nothing left can fizzle you';
-const sentence=o=>`Drawing has a ${pct(o.fizz)} chance to fizzle and ${gainText(o.gain)}.`;
+const total=(g,q)=>{const at=E.score(q),c=Math.floor(TRACK[at].coins/5),v=E.potPts(q)*(g.cfg.twists.finale?2:1);return q.pts+(q.boom?Math.max(v,c):v+c);};
+// Am I ahead if the last round ended right now?
+const ahead=(g,p)=>!E.potsHidden(g)&&g.players.every(q=>q===p||total(g,q)<total(g,p));
+function why(g,p,o,go){
+  if(o.shield)return'Your shield covers this draw';if(!o.fizz)return'Nothing left can fizzle you';
+  const T=TRACK[E.stopAt(g,p)],t=isFinal(g)?go?ahead(g,p)?'A few more points make it safer':'You need more points to win':ahead(g,p)?'You are ahead, so play it safe':'More risk than it is worth'
+    :go?g.round<=3?'A fizzle costs little this early':o.fizz<.2?'The risk is small':'What you could gain is worth it':T.ruby?'Take the ruby here':'A fizzle would cost too much';
+  return`${pct(o.fizz)} to fizzle. ${t}`;}
 /* shopping */
 // True when the game's rules match the tests closely enough to lean on them. They used 4 players, 9 rounds and Sets 1 to 4.
 const tested=g=>!g.cfg.essence&&g.cfg.rounds===9&&g.players.length>2&&!isFinal(g)&&!g.cfg.big&&!(g.cfg.books.k>=5)&&!g.cfg.books.t&&['g','b','r','y','p'].every(k=>g.cfg.books[k]<=4);
@@ -73,51 +86,114 @@ export function buyAdvice(g,p){
   const all=baskets(g,p).map(b=>({b,win:guess(g,b)})).filter(x=>x.win!==null).sort((a,b)=>b.win-a.win||(a.b.join()<b.b.join()?-1:1));
   return all.length?{known:false,row:all,best:all[0],ties:[]}:null;
 }
+/* the overall plan: four parts of the game, each with one idea. A short game skips to the later parts sooner. */
+export const PARTS=[
+  {t:'Build your bag',s:'Go far. A fizzle is fine.',d:'Points are small now, but a new chip helps in every round to come. So go for coins. If you fizzle, you can still go shopping.'},
+  {t:'Get big chips',s:'Buy strong chips. Fizzle less.',d:'You can afford the chips that move you far now. Fizzling starts to hurt, because you lose either the points or the shopping.'},
+  {t:'Score points',s:'Stop while you are safe.',d:'A new chip gets only a round or two of use, so points matter most. Stop sooner, and take a ruby space when you land on one.'},
+  {t:'Beat the leader',s:'Ahead? Stop. Behind? Draw.',d:'Only the final score counts now. If you are ahead, stop early. If you are behind, a safe pot will not win it, so keep drawing.'}];
+export const partOf=g=>isFinal(g)?3:left(g)>=6?0:left(g)>=3?1:2;
+// What Expert would buy with this many coins at the end of this round.
+function wish(g,i,coins){const v=structuredClone(g),p=v.players[i];v.phase='shop';p.asks=[];p.cart=null;p.coins=coins;p.power=null;v.event=null;delete v.helpers;v.cfg={...v.cfg,essence:false,helpers:false};
+  try{const a=decide(v,i,()=>.5,'ace');return a?.t==='buy'&&a.cart.length?a.cart:null;}catch{return null;}}
+const cost=(g,b)=>b.reduce((a,c)=>a+E.price(g,c),0);
+// While drawing: what stopping here would buy, and how much further the next better buy is.
+export const goal=(real,i)=>goalOf(look(real,i),i);
+function goalOf(g,i){
+  const p=g.players[i];if(g.phase!=='draw'||isFinal(g)||p.st!=='draw')return null;
+  const at=E.stopAt(g,p),c=TRACK[at].coins,now=wish(g,i,c);
+  for(let n=1;n<=8&&at+n<54;n++){const c2=TRACK[at+n].coins;if(c2===c)continue;const b=wish(g,i,c2);if(b&&(!now||cost(g,b)>=cost(g,now)+3))return{now,coins:c,more:n,next:b,then:c2};}
+  return{now,coins:c};
+}
+// The plan for this round, with a line on what is special about this game.
+export function plan(real,i){
+  const g=look(real,i),p=g.players[i],n=partOf(g),x=[];
+  if(isFinal(g)&&!E.potsHidden(g)&&g.phase==='draw'){const r=g.players.filter(q=>q!==p).map(q=>q.pts),d=Math.max(...r)-p.pts;x.push(d>0?`You start this round ${plural(d,'point')} behind the leader.`:d<0?`You start this round ${plural(-d,'point')} ahead.`:'You start this round level with the leader.');}
+  if(g.cfg.essence)x.push(isFinal(g)?'Every essence is 1 point this round, so more colors help.':n<2?'With Essence, new colors help twice: they move you, and each color in your pot is 1 essence.':'Different colors in your pot still earn you essence prizes.');
+  const f=(g.helpers||[]).filter(k=>!p.used?.includes(k)).length;if(f&&n>1)x.push(`You have ${plural(f,'favor')} left. Use one if it wins you more than ${g.cfg.helpers?'2 points':'nothing'}.`);
+  return{n,...PARTS[n],more:x};
+}
+// Why a chip is worth its price, in a few words.
+function whyBuy(g,b){const c=[...b].sort((a,z)=>E.price(g,z)-E.price(g,a))[0],k=c[0],v=val(c);
+  if(k==='k')return left(g)>=4?'Black can pay you every round, so get it early':'Black can still pay you a few times';
+  if(v===6)return'It moves you 6 every time you draw it';if(v>=4)return`It moves you ${v} every time you draw it`;
+  if(k==='o')return'A cheap chip that is not white, so your bag gets safer';
+  if(left(g)<3&&k==='p')return'Purple pays points, and points count most now';
+  return b.length>1?'Two chips that are not white make your bag safer':'It moves you on, and makes your bag safer';}
+/* what the coach says right now. Each takes the real game and a seat, and looks only through look(). */
+const prizeText=z=>!z?'nothing':[z.pts&&plural(z.pts,'point'),z.tail&&plural(z.tail,'rat tail'),z.ruby&&plural(z.ruby,'ruby'),z.chip&&`a ${chipName(z.chip)}`].filter(Boolean).join(' and ');
+const EV={ruby:'Take the ruby',spaces:'Take the spaces',oranges:'Take the pumpkins',clean:'Pay for it',no:'Say no',sip:'Take a sip'};
+function answer(g,p,q,v){
+  const none=(b,t)=>({b,t}),chipOr=(t,f)=>v===null||v===undefined?none(f,'It does not help you enough here'):{b:`Pick the ${chipName(v)}`,t};
+  switch(q.k){
+    case'near':return{b:'Pick any',t:'In our tests they all win about the same'};
+    case'ess':{const z=isFinal(g)?null:E.prizeAt(p,v);return{b:v===q.opts[0]?`Stay on ${v}`:`Go down to ${v}`,t:z?`It pays ${prizeText(z)}`:'It is worth the most here'};}
+    case'event':return EV[v]?{b:EV[v],t:v==='sip'?'You are behind, so a gamble helps':v==='no'&&q.opts.includes('sip')?'You are in front, so no need to gamble':'Worth the most from here'}:q.ev==='bets'?{b:`Guess ${v}`,t:'About 3 in 10 pots fizzle'}:chipOr('Worth the most from here','None');
+    case'peek':return v===null?{b:'Put them back',t:'None of these helps you enough'}:{b:`Place the ${chipName(q.chips[v])}`,t:q.chips[v][0]==='w'?'It is worth the extra whites':'It moves you up and is not white'};
+    case'putback':return{b:'Put it back',t:'Fewer whites means safer draws'};
+    case'aside':return{b:'Put them in your pot',t:'Every space counts'};
+    case'fizzle':return v==='shop'?{b:'Go shopping',t:left(g)>3?'New chips pay you back every round':'Chips still pay back more than the points'}:{b:'Take the points',t:'Too late for new chips to pay back'};
+    case'start':return v==='tube'?{b:'Move up the tube',t:'The next prize is worth it'}:{b:'Move your start',t:'It helps in every round to come'};
+    case'prize':return v==='ruby'?{b:'Take the ruby',t:'It helps pay for your flask'}:{b:'Move your start',t:'It helps in every round to come'};
+    case'pick':return chipOr('The best of these for your bag','None');
+    case'next':case'back':return chipOr('The furthest one that is not white','None');
+    case'hold':return{b:`Keep the ${chipName(q.chips[v])}`,t:'Whites are better left out'};
+    case'upgrade':return v===null?{b:'Skip it',t:'Nothing here gets better'}:{b:`Get the ${chipName(q.opts[v][1])}`,t:'The biggest step up'};
+    case'pay':return v?{b:'Pay the ruby',t:'3 spaces are worth more here'}:{b:'Keep the ruby',t:'It is worth more than 3 spaces here'};
+    case'boost':case'trade':return v?{b:`Trade ${v}`,t:'It is a good swap right now'}:{b:'Skip it',t:'Keep it for later'};
+    case'spend':return{b:v.length?`Buy ${basketName(v)}`:'Buy nothing',t:'The most for these coins'};
+  }
+  return null;}
+const HELP={fire:'You are about to stop, and this makes room for more',library:'It is a risky draw, so look first',mail:'A big chip first, and no risk',trade:'The coins buy something better',auction:'It saves the most on this buy',junk:'Fewer whites in the next rounds',tow:'It makes up for the fizzle',band:'Two free prizes',photo:'Your last chip is a big one'};
+// What buying b wins in our tests, or null where they do not reach.
+// While the bag is still growing, the best reason to draw is what it would buy.
+let aimed='',aimIs='';
+function aim(g,i,p,o){if(!o.fizz||o.shield||partOf(g)>1)return'';const k=i+JSON.stringify([p,g.round,g.supply,g.event]);if(k!==aimed){aimed=k;const G=goalOf(g,i);aimIs=G?.next&&G.more<=5?`${plural(G.more,'more space').replace('more spaces','more spaces')} could buy ${basketName(G.next)}`:'';}return aimIs&&`${pct(o.fizz)} to fizzle. ${aimIs}`;}
+const winOf=(g,A,b)=>!A?null:b.length?A.row.find(x=>key(x.b)===key(b))?.win??(A.known?null:guess(g,b)):0;
 const key=b=>[...b].sort().join('+');
-/* what the coach says. Each takes the real game and a seat, and looks only through look(). */
 export function hint(real,i){
-  const g=look(real,i),p=g.players[i],q=p.asks[0];
-  if(q){
-    if(q.k==='peek'){const v=q.chips.map((c,j)=>[E.wouldFizzle(g,p,c)?-9:after(g,p,c)-(c[0]==='w'?val(c)*.8:0),j]).sort((a,b)=>b[0]-a[0]||a[1]-b[1])[0],now=worth(g,p,p.pos,false)+endBonus(g,p);
-      return v[0]>now?{b:`Place the ${chipName(q.chips[v[1]])}`,t:q.chips[v[1]][0]==='w'?'It is worth the extra whites':'It moves you up and is not white'}:{b:'Put them back',t:'None of these helps you enough'};}
-    if(q.k==='putback')return{b:'Put it back',t:'Fewer whites means safer draws'};
-    if(q.k==='fizzle'&&tested(g))return g.round<=6?{b:'Go shopping',t:'In our tests, best in rounds 1 to 6'}:{b:'Take the points',t:'In our tests, best from round 7'};
+  const g=look(real,i),p=g.players[i],q=p.asks[0],a=best(g,i);if(!a)return null;
+  if(q)return a.t==='answer'?answer(g,p,q,a.v):null;
+  if(a.t==='help')return{b:`Use ${HELPERS[a.k].t}`,t:a.c?`${a.k==='mail'?'Choose':'Hand back'} the ${chipName(a.c)}`:HELP[a.k]||HELPERS[a.k].d};
+  if(a.t==='near')return{b:`Ask ${(personOf(p.power)?.name||'your neighbor').split(' ')[0]}`,t:'Now is a good time for that power'};
+  if(g.phase==='draw'&&p.st==='draw'&&!p.ready){
+    const o=drawOdds(g,p);
+    if(a.t==='use')return{b:`Use the ${chipName(p.hold[a.i])}`,t:'It has to go in, and it is safe now'};
+    if(a.t==='flask')return{b:'Use your flask',t:`Put that ${chipName(E.lastPlaced(p))} back. Fewer whites, so you can go further`};
+    if(a.t==='shake')return{b:'Shake the bag',t:'Your next chip would fizzle you'};
+    if(a.t==='draw')return{b:'Draw',t:p.hold?.length?'Your held white will fizzle you anyway, so go further first':p.seen?'You know the next chip is fine':aim(g,i,p,o)||why(g,p,o,true)};
+    if(a.t==='stop')return{b:'Stop',t:!p.bag.length?'Your bag is empty':o.full?'You are at the top of the road':p.seen?'The next chip would fizzle you':why(g,p,o,false)};
     return null;
   }
-  if(g.phase==='draw'&&p.st==='draw'&&!p.ready){
-    const o=drawOdds(g,p),h=p.hold||[],safe=h.find(c=>!E.wouldFizzle(g,p,c));
-    if(safe)return{b:`Use the ${chipName(safe)}`,t:'It has to go in, and it is safe now'};
-    if(h.length&&p.bag.length&&!o.full)return{b:'Draw',t:'Your held white will fizzle you anyway, so go further first'};
-    if(!p.bag.length||o.full)return{b:'Stop',t:o.full?'You are at the top of the road':'Your bag is empty'};
-    if(E.canFlask(g,p)&&o.fizz&&val(E.lastPlaced(p))>=2&&g.round>=6)return{b:'Use your flask',t:`Put that ${chipName(E.lastPlaced(p))} back`};
-    return{b:o.go?'Draw':'Stop',t:oddsText(o)};
+  if(g.phase==='shop'&&a.t==='buy'){
+    if(!a.cart.length)return p.coins<3?null:{b:'Buy nothing',t:'Nothing here helps you enough'};
+    const w=winOf(g,buyAdvice(g,p),a.cart);
+    return{b:`Buy ${basketName(a.cart)}`,t:whyBuy(g,a.cart),x:w>=1?`In our tests this won about ${Math.round(w)} more in 100 games than buying nothing.`:''};
   }
-  if(g.phase==='shop'&&!p.cart){
-    const a=buyAdvice(g,p);if(!a)return p.coins<3?null:{b:'No shop tip',t:'These rules have not been tested yet'};
-    const n=Math.round(a.best.win);return a.known?{b:`Try ${basketName(a.best.b)}`,t:a.ties.length?`Too close to call with ${basketName(a.ties[0].b)}`:`+${n} wins in 100 in our tests`}:{b:`Try ${basketName(a.best.b)}`,t:'A guess from tests of single chips'};
-  }
-  if(g.phase==='gems'&&!p.rdone&&tested(g))return g.round<=6?{b:'Move your start up',t:'In our tests it beat filling the flask'}:{b:'Your choice',t:'At the end, 2 rubies make 1 point'};
+  if(g.phase==='gems'&&a.t==='gems'){const n=k=>a.plan.filter(x=>x===k).length,L=[n('pot')&&`Move your start up${n('pot')>1?' '+n('pot'):''}`,n('tube')&&'Move up the tube',n('flask')&&'Fill your flask'].filter(Boolean);
+    return L.length?{b:L.join(', then ').replace(/then (.)/g,(m,c)=>'then '+c.toLowerCase()),t:n('flask')&&!n('pot')?'You will want it in the last rounds':'It helps in every round to come'}:p.rubies>1?{b:'Keep your rubies',t:'Every 2 left at the end make 1 point'}:null;}
   return null;
 }
-// A warning before a clearly bad move, or null. a is the move about to be made.
+// A warning before a clearly bad move, or null. a is the move about to be made. It never argues with the hint.
 export function warn(real,i,a){
   const g=look(real,i),p=g.players[i],q=p.asks[0];
   if(a.t==='answer'&&q){
     if(q.k==='peek'&&a.v!==null&&E.wouldFizzle(g,p,q.chips[a.v])&&!(p.shield>0))return{t:'That one fizzles!',d:`The ${chipName(q.chips[a.v])} takes your whites over the limit. You can put them all back.`};
-    if(q.k==='fizzle'&&a.v==='points'&&tested(g)&&g.round<=4)return{t:'Take the points now?',d:'This early, new chips help more. In our tests, always taking the points won far fewer games.'};
+    if(q.k==='fizzle'&&a.v==='points'&&left(g)>=5&&best(g,i)?.v==='shop')return{t:'Take the points now?',d:'This early, new chips help more. In our tests, always taking the points won far fewer games.'};
     return null;
   }
-  if(g.phase==='draw'&&p.st==='draw'&&!q){
-    const o=drawOdds(g,p);
-    if(a.t==='draw'&&!p.hold?.length&&!o.go&&(o.fizz>=.5||o.fizz>=.25&&o.gain<=LINE(g)-.5))return{t:'Risky draw!',d:sentence(o)};
-    if(a.t==='stop'&&p.bag.length&&!o.full&&o.go){if(!o.fizz)return{t:'Stop already?',d:`${o.shield?'You are shielded':'Nothing left in your bag can fizzle you'}, so one more draw is safe.`};if(o.gain>=1)return{t:'Stop already?',d:sentence(o)};}
+  if(g.phase==='draw'&&p.st==='draw'&&!q&&(a.t==='draw'||a.t==='stop')){
+    const o=drawOdds(g,p),m=best(g,i)?.t;
+    if(a.t==='draw'&&m==='stop'&&!p.hold?.length&&p.bag.length&&(o.fizz>=.5||o.fizz>=.25&&o.gain<=LINE(g)-.5))return{t:'Risky draw!',d:`${why(g,p,o,false)}.`};
+    if(a.t==='stop'&&m==='draw'&&p.bag.length&&!o.full){if(!o.fizz)return{t:'Stop already?',d:`${o.shield?'You are shielded':'Nothing left in your bag can fizzle you'}, so one more draw is safe.`};if(o.gain>=1||g.round<=3&&o.fizz<.4)return{t:'Stop already?',d:`${why(g,p,o,true)}.`};}
     return null;
   }
   if(g.phase==='shop'&&a.t==='buy'){
-    const A=buyAdvice(g,p);if(!A)return null;
-    const mine=a.cart.length?A.row.find(x=>key(x.b)===key(a.cart))?.win:0,known=A.known&&mine!==undefined,w=known?mine:A.known?guess(g,a.cart):mine,best=known||!A.known?A.best.win:guess(g,A.best.b);
-    if(w==null||best==null||best-w<5)return null;
-    const n=Math.round(best-w);return{t:a.cart.length?'There is a better buy':'Leave without buying?',d:`${known?'In our tests':'Our best guess'}: ${basketName(A.best.b)} wins about ${n} more in 100 games than ${basketName(a.cart)}.`};
+    const m=best(g,i),b=m?.t==='buy'?m.cart:null;if(!b?.length||key(b)===key(a.cart))return null;
+    const A=buyAdvice(g,p),w=winOf(g,A,b),v=winOf(g,A,a.cart);
+    if(!a.cart.length&&(w===null?left(g)>=2:w>=5))return{t:'Leave without buying?',d:`You could still get ${basketName(b)}.`};
+    if(w===null||v===null||w-v<5)return null;
+    return{t:'There is a better buy',d:`In our tests, ${basketName(b)} wins about ${Math.round(w-v)} more in 100 games than ${basketName(a.cart)}.`};
   }
   return null;
 }

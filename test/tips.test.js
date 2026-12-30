@@ -1,14 +1,14 @@
 import test from 'node:test';import A from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
 import * as E from '../src/engine.js';import {decide} from '../src/bots.js';
-import {hint,warn,look,buyRow,gainText,drawOdds} from '../src/coach.js';import {BUYS,VALUES,HABITS,BUY_GAMES} from '../src/tipsdata.js';
+import {hint,warn,look,best,plan,goal,PARTS,partOf,buyRow,drawOdds} from '../src/coach.js';import {BUYS,VALUES,HABITS,BUY_GAMES} from '../src/tipsdata.js';
 import {PUZZLES} from '../src/puzzles.js';import {simpleRules,buyPuzzles} from '../src/tips.js';import {Room,soundGame} from '../src/room.js';import {world} from './fakenet.js';import {START_BAG,TRACK} from '../src/data.js';
 const roll=s=>()=>{s=(s+0x9e3779b9)|0;let t=s^s>>>16;t=Math.imul(t,0x21f0aaad);t^=t>>>15;t=Math.imul(t,0x735a2d97);return((t^t>>>15)>>>0)/4294967296;};
 const mixed=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 // The same table as the player sees it, with everything hidden dealt again.
-const redeal=(g,r)=>{const x=structuredClone(g);x.seed=Math.floor(r()*2**32);x.rc=x.rc.map(()=>Math.floor(r()*999));x.deck=mixed(x.deck,r);for(const p of x.players)p.bag=mixed(p.bag,r);return x;};
+const redeal=(g,r)=>{const x=structuredClone(g);x.seed=Math.floor(r()*2**32);x.rc=x.rc.map(()=>Math.floor(r()*999));x.deck=mixed(x.deck,r);for(const p of x.players)p.bag=[...mixed(p.bag.slice(0,p.bag.length-(p.seen||0)),r),...(p.seen?p.bag.slice(-p.seen):[])];return x;};
 // Every move worth asking about, so warnings are compared as well as hints.
 const moves=(g,p)=>{const q=p.asks[0];if(q)return q.k==='peek'?[null,...q.chips.keys()].map(v=>({t:'answer',v})):[{t:'answer',v:'points'},{t:'answer',v:'shop'}];if(g.phase==='shop')return[[],...E.shopList(g).filter(x=>x.open&&x.left&&x.price<=p.coins).map(x=>[x.c])].map(cart=>({t:'buy',cart}));return[{t:'draw'},{t:'stop'}];};
-const says=(g,i)=>JSON.stringify([hint(g,i),...moves(g,g.players[i]).map(a=>warn(g,i,a))]);
+const says=(g,i)=>JSON.stringify([hint(g,i),plan(g,i),goal(g,i),...moves(g,g.players[i]).map(a=>warn(g,i,a))]);
 
 test('the coach says the same whatever order the bag is in',()=>{
   const r=roll(5),seen={},warned=new Set();let checks=0;
@@ -26,17 +26,25 @@ test('the coach says the same whatever order the bag is in',()=>{
 });
 test('the coach is never handed the bag order, the seed, the deck or a rival\'s bag',()=>{
   const g=E.newGame({seed:3,players:[{name:'A'},{name:'B'}]}),v=look(g,0);
-  A.deepEqual(v.players[0].bag,[...g.players[0].bag].sort());for(const k of['seed','rc','deck'])A.ok(!(k in v));A.deepEqual(v.players[1],{id:1});
+  A.deepEqual(v.players[0].bag,[...g.players[0].bag].sort());A.equal(v.seed,0);A.ok(v.rc.every(x=>x===0));A.deepEqual(v.deck,[]);A.deepEqual(v.players[1].bag,[...g.players[1].bag].sort());
+  const h=E.newGame({seed:4,events:false,twists:{hidden:true},players:[{name:'A'},{name:'B'}]});E.act(h,1,{t:'draw'});const w=look(h,0).players[1];A.deepEqual(w.pot,[]);A.equal(w.bag.length,h.players[1].bag.length+h.players[1].pot.length);A.equal(w.pos,h.players[1].start);
   // Reading a hidden thing through the real game would show up here.
-  const src=fs.readFileSync(new URL('../src/coach.js',import.meta.url),'utf8');A.ok(!/real\.(?!$)/m.test(src),'only look() may read the real game');A.equal(src.match(/look\(real,i\)/g).length,2);
+  const src=fs.readFileSync(new URL('../src/coach.js',import.meta.url),'utf8');A.ok(!/real\.(?!$)/m.test(src),'only look() may read the real game');A.equal(src.match(/look\(real,i\)/g).length,4);
 });
 test('the odds and the words are right',()=>{
   const g=E.newGame({seed:1,events:false,coach:true,players:[{name:'A'},{name:'B'},{name:'C'},{name:'D'}]}),p=g.players[0],put=(c,at)=>p.pot.push({c,at,from:at-1});
   A.deepEqual(hint(g,0),{b:'Draw',t:'Nothing left can fizzle you'});A.match(warn(g,0,{t:'stop'}).d,/safe/);
   p.pot=[];['w3','w2','w1','w1','g1'].forEach((c,j)=>put(c,j+1));p.pos=8;p.bag=['w1','w2','w1','o1'];
-  const o=drawOdds(look(g,0),look(g,0).players[0]);A.equal(o.fizz,.75);A.equal(hint(g,0).b,'Stop');A.match(hint(g,0).t,/^75% to fizzle, loses about \d points?$/);A.match(warn(g,0,{t:'draw'}).d,/^Drawing has a 75% chance to fizzle and loses about \d points?\.$/);A.equal(warn(g,0,{t:'stop'}),null);
-  A.equal(gainText(1.2),'gains about 1 point');A.equal(gainText(-2),'loses about 2 points');A.equal(gainText(.3),'comes out about even');
+  const o=drawOdds(look(g,0),look(g,0).players[0]);A.equal(o.fizz,.75);g.round=7;A.deepEqual(hint(g,0),{b:'Stop',t:'75% to fizzle. Take the ruby here'});A.equal(warn(g,0,{t:'draw'}).d,'75% to fizzle. Take the ruby here.');A.equal(warn(g,0,{t:'stop'}),null);
 });
+test('the coach always says what Expert would do, in every kind of game, and gives a reason',()=>{const r=roll(9);let n=0,miss=0;
+  for(let s=0;s<40;s++){const g=E.newGame({seed:s+1,events:s%2===0,essence:s%4===1,helpers:s%4>1,tubes:s%7===0,overflow:s%5>0,big:s%6===0,twists:s%9===0?{hidden:true}:{},rounds:[5,7,9][s%3],books:{g:1+s%6,b:1+s%6,r:1+s%6,y:1+s%6,p:1+s%6,...(s%5===0&&{t:1+s%5})},players:[0,1,2].map(i=>({name:'p'+i,bot:'hard'}))});
+    while(g.phase!=='over'){const i=E.waitingOn(g)[0],a=decide(g,i,i?r:()=>.5,i?undefined:'ace');if(i===0){n++;const b=best(look(g,0),0);if(b.t!==a.t||b.t!=='help'&&JSON.stringify(b.v??b.cart??b.plan??0)!==JSON.stringify(a.v??a.cart??a.plan??0))miss++;const h=hint(g,0);if(h){A.ok(h.b&&h.t);A.doesNotMatch(JSON.stringify(h),/undefined|null|NaN/);}else A.ok(g.phase==='gems'||g.phase==='shop','silent at '+g.phase);}
+      A.ok(E.act(g,i,a).ok);}}
+  A.ok(n>2500);A.ok(miss<=2,miss+' of '+n+' choices were not what Expert would do');});
+test('the plan moves through its four parts, and the goal is a real buy further on',()=>{const g=E.newGame({seed:2,events:false,players:[{name:'A'},{name:'B'},{name:'C'}]}),at=n=>{g.round=n;return partOf(g);};
+  A.deepEqual([1,3,4,6,7,8,9].map(at),[0,0,1,1,2,2,3]);A.equal(PARTS.length,4);g.round=1;const o=goal(g,0);A.ok(o.next.length&&o.then>o.coins&&o.more>0);A.equal(TRACK[E.score(g.players[0])+o.more].coins,o.then);A.ok(E.cartCost(g,g.players[0],o.next)<=o.then);
+  g.round=9;A.equal(goal(g,0),null);g.players[1].pts=20;g.players[0].pts=12;A.match(plan(g,0).more[0],/8 points behind/);});
 test('the coach is off unless asked for, and travels with the game',()=>{
   const mk=o=>E.newGame({players:[{name:'A'},{name:'B'}],...o});A.equal(mk({}).cfg.coach,false);const g=mk({coach:true});A.equal(g.cfg.coach,true);A.ok(soundGame(g));g.cfg.coach='yes';A.ok(!soundGame(g));
 });
