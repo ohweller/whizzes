@@ -14,7 +14,7 @@ export const TOP_SPACE=10;
 // The numbers inside the powers, set by playing many games with bots.
 export const NUM={peekCost:2,edgeCost:3,edgeAt:6,edgePts:1,climberCost:3,climberSpaces:1,scrapCost:3,
   tidyWhites:6,tidyPer:2,collectFrom:7,collectOwn:2,collectPts:1,thriftFrom:2,thriftMore:5,thriftCoins:2,thriftRuby:1,thriftPts:1,twinsFrom:2,twinsMore:4,twinsOff:4,
-  lift:2,fire:2,library:5,tow:4,guide:1,photo:1,band:2};
+  lift:2,fire:2,library:5,tow:4,guide:1,photo:1,band:2,haul:4};
 const N=NUM,s=(n,w)=>n===1?`a ${w}`:`${n} ${w}s`;
 // n: the shortest form. d: the rule. when: 'draw' = spend essence in the next drawing part, 'count' = pays by the space you reach. chip: a gift for the bag at the start of the game.
 export const POWERS={
@@ -43,7 +43,7 @@ export const HELPERS={
   photo:{type:'tally',t:'Photographer',b:'Photo',when:'end',d:'Score the number on the last chip in your pot, plus 1.'},
   trade:{type:'stall',t:'Trading Post',b:'Trade',when:'shop',d:'Before you buy, hand back a chip for its price in coins.'},
   auction:{type:'stall',t:'Auctioneer',b:'Half',when:'shop',d:'The priciest chip you buy this round is half price, rounded up.'},
-  junk:{type:'stall',t:'Junk Hauler',b:'Haul',when:'shop',d:'Throw a white 1 away for good.'},
+  junk:{type:'stall',t:'Junk Hauler',b:'Haul',when:'shop',d:`Hauls a white 1 away. You get it back after ${N.haul} more rounds.`},
   guide:{t:'Trail Guide',b:'Guide',when:'draw',d:`Your essence reaches ${N.guide} space${N.guide===1?"":"s"} further this round.`}};
 // Lift Operator and Trail Guide have retired. They stay here for games saved before that.
 export const HELPER_KEYS=Object.keys(HELPERS),typeKeys=t=>HELPER_KEYS.filter(k=>HELPERS[k].type===t);

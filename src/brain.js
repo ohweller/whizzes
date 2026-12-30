@@ -123,7 +123,7 @@ const again=()=>{if(STEPS<=CAP||!FREE)return false;FREE=FREE>1?1:0;STEPS=0;GEN=G
 function begin(g,i,free){GEN=GEN+1|0;FREE=free;STEPS=0;const p=g.players[i],t=facts(g,i,0,X),head=pick(t.V)[g.round-1],cn=known(p,true),V=t.V;let size=0;for(const x of cn)size+=x;first(X,S1);const base=X.slice();
   const fn=(v,fl)=>{Y.set(base);viewFacts(Y,0,v,t.fin);Y.fill(0,4*PB+52,4*PB+VX);viewVers(Y,4*PB,V,v);const pts=p.pts+v.xp,rub=p.rubies+v.xr;if(pts!==t.pts[0]||rub!==t.rub[0]||fl!==t.flask[0])money(t,pts,rub,fl,Y);if(t.fin)finals(t,pts,rub,v,Y);S2.set(S1);for(let k=0;k<NI;k++){const dv=Y[k]-base[k];if(dv!==0)axpy(S2,dv,k);}return top(head,S2);};
   // The last round needs no net: it deals out the rivals' bags and counts who comes first.
-  const last=t.fin?lastLeaf(g,p):null;D={cn,V,size,calm:+has(g,'calm')+(p.hot||0)+(p.sip||0),sugar:+has(g,'sugar'),ev:g.event,up:V.p===4&&!t.fin,leaf:new Map(),fn:last||fn};
+  const last=t.fin?lastLeaf(g,p):null;D={cn,V,size,calm:+has(g,'calm')-has(g,'rapids')+(p.hot||0)+(p.sip||0),sugar:+has(g,'sugar'),ev:g.event,up:V.p===4&&!t.fin,leaf:new Map(),fn:last||fn};
   const s=new St(),pot=p.pot.map(x=>x.c),n=pot.length;for(const c of p.bag)s.rem[ID[c]]++;for(const q of p.asks)if(q.k==='peek')for(const c of q.chips)s.rem[ID[c]]++;for(let c=0;c<18;c++){s.n+=s.rem[c];s.h=s.h+imul(Z1[c],s.rem[c])|0;s.h2=s.h2+imul(Z2[c],s.rem[c])|0;}
   s.pos=p.pos;s.ws=t.v[0].ws;s.fresh=+!!p.fresh;s.dbl=+!!p.dbl;s.sh=p.shield;s.fl=+!!p.flask;s.fa=V.y===2&&p.aside.length?val(p.aside[0]):0;s.l1=codeOf(pot[n-1],V);s.l2=codeOf(pot[n-2],V);s.l3=s.fl?codeOf(pot[n-3],V):0;
   if(V.r!==3){if(s.l2<4)s.l2=0;if(s.l3<4)s.l3=0;}s.dw=s.l1&&s.l1<4&&p.pot[n-1].d?1:0;if(V.p===3)s.xp=far(p);let m=0,q=0;for(let c=0;c<18;c++)if(!WHITE[c]){m+=s.rem[c]*VAL[c];q+=s.rem[c];}TM=q?Math.floor((m*8+(q>>1))/q):8;return s;}
@@ -135,4 +135,4 @@ export function brainPeek(g,i,usual){const s=begin(g,i,1),z=new St().from(s);z.f
 // ---- the games it has practiced. Anything else is played as Hard does.
 const table=g=>g.players.length<=4&&g.cfg.rounds===9&&!g.cfg.essence&&!g.cfg.tubes&&!g.cfg.big&&!g.cfg.books.t&&book(g,'k')<3&&!g.cfg.twists.finale&&['g','b','r','y','p'].every(k=>g.cfg.books[k]>=1&&g.cfg.books[k]<=4);
 export const knowsShop=table;
-export const knowsDraw=(g,p)=>table(g)&&!potsHidden(g)&&!has(g,'stampede')&&p.pos<52&&!p.hold?.length;
+export const knowsDraw=(g,p)=>table(g)&&!potsHidden(g)&&!has(g,'stampede')&&!has(g,'rapids')&&!has(g,'echo')&&p.pos<52&&!p.hold?.length;

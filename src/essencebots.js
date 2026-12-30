@@ -47,6 +47,6 @@ export function extraMove(g,p,{stops,value,basket}){
   if(g.phase==='shop'&&can('trade')){const now=basket(p.coins);let best=null,gain=.4+.06*left(g)+(keep?1.2:0);
     for(const c of tradeable(g,p)){const d=basket(p.coins+price(g,c))-now-value(c);if(d>gain){gain=d;best=c;}}if(best)return act('trade',best);}
   if(g.phase==='shop'&&can('auction')){const d=basket(p.coins,{...p,half:1})-basket(p.coins);if(d>.8+.12*left(g)+(keep?.5:0))return act('auction');}
-  if(g.phase==='shop'&&can('junk')&&left(g)>=(keep?3:1))return act('junk');
+  if(g.phase==='shop'&&can('junk')&&left(g)>=1&&(!keep||left(g)<=5&&left(g)>=2))return act('junk');
   return null;}
 export const pickSpace=(g,p,opts)=>{const f=s=>spaceValue(g,p,s,p.boom);return opts.reduce((a,b)=>f(b)>f(a)?b:a);};

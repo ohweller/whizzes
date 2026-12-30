@@ -109,7 +109,7 @@ export const RULES=[
     'These change the whole game. All of them are off unless you pick them.',
     ...Object.values(TWISTS).map(t=>`${t.t}: ${t.d}`)]},
   {id:'extras',title:'Extra chips',lines:[
-    'The big pot is on unless you turn it off. The rest are off unless you pick them.',
+    'The big pot is on unless you turn it off. The other two come with Sets 5 and 6, which are part of the expansion.',
     ...Object.values(EXTRAS).map(t=>`${t.t}: ${t.d}`),
     'Locoweed: one more color to buy, from round 1. How far it moves you changes. Tap it to see how.']},
   {id:'essence',title:'Expansion: Essence',lines:[

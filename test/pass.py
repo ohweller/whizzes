@@ -100,7 +100,7 @@ def three(b):full(b,'three',['Hailey','Sam','Jo'],cfg=NINE,shots='three',reload=
 def five(b):full(b,'five',['Hailey','Sam','Jo','Alexandrina','Max'],cfg=dict(rounds=9,events=True),sizes=True)
 def bot(b):full(b,'bot',['Hailey','Sam'],bots=2,cfg=dict(rounds=9,events=True,tubes=True),shots='bot',reload=True)
 def sets(b): # every chip version that asks something, with tubes and all the extras
-    for n,books in enumerate([dict(g=4,b=1,r=2,y=1,p=1),dict(g=2,b=1,r=6,y=6,p=4,t=4),dict(g=5,b=6,r=6,y=5,p=5,k=5,t=2)]):full(b,f'sets{n}',['Hailey','Sam','Jo'],bots=n%2,cfg=dict(rounds=5,events=True,tubes=True,big=True,books=books),shots=f'sets{n}',reload=n==1)
+    for n,books in enumerate([dict(g=4,b=1,r=2,y=1,p=1),dict(g=2,b=1,r=6,y=6,p=4,t=4),dict(g=5,b=6,r=6,y=5,p=5,k=5,t=2)]):full(b,f'sets{n}',['Hailey','Sam','Jo'],bots=n%2,cfg=dict(rounds=5,events=True,tubes=True,exp=True,big=True,books=books),shots=f'sets{n}',reload=n==1)
 def together(b):full(b,'together',['Hailey','Sam','Jo'],bots=1,cfg=dict(rounds=5,events=True,twists=dict(together=True)),shots='tog',reload=True,sizes=True);full(b,'secret',['Hailey','Sam'],cfg=dict(rounds=5,events=False,books=dict(g=1,b=1,r=2,y=1,p=1),twists=dict(together=True,hidden=True)),shots='sec',reload=True)
 def cards(b): # each event card once, put on top of the pile before round 2
     p=new(b);H=p.home
