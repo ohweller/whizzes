@@ -11,7 +11,7 @@ MK='''(o)=>{const E=__whizz.E,g=E.newGame({seed:o.seed||5,rounds:o.rounds||9,eve
  if(o.pre)eval(o.pre);
  if(o.draw){load(0,o.draw);for(const _ of o.draw)all('draw',0)}
  if(o.rest){if(o.far)g.players[1].pos=48;g.players.forEach((p,i)=>{if(p.st==='draw')A(i,{t:'stop'})})}
- const ans=(i,q)=>({start:'pot',fizzle:'shop',pick:(q.opts||[])[0],boost:0,trade:0,prize:'start',upgrade:null,peek:null,aside:(q.chips||[]).map(()=>'pot'),putback:false,event:(q.opts||[])[0]})[q.k];
+ const ans=(i,q)=>({start:'pot',fizzle:'shop',pick:(q.opts||[])[0],boost:0,trade:0,prize:'start',upgrade:null,peek:null,aside:(q.chips||[]).map(()=>'pot'),putback:false,flip:false,event:(q.opts||[])[0]})[q.k];
  let k=0;const go=until=>{while(g.phase!==until&&k++<300){let did=0;g.players.forEach((p,i)=>{const q=p.asks[0];if(q){A(i,{t:'answer',id:q.id,v:ans(i,q)});did=1}else if(g.phase==='shop'&&!p.cart){A(i,{t:'buy',cart:[]});did=1}else if(g.phase==='gems'&&!p.rdone&&g.phase!==until){A(i,{t:'gems',plan:[]});did=1}});if(!did)break}};
  if(o.ask){let z=0;while(m.asks[0]?.k!==o.ask&&z++<50)g.players.forEach((p,i)=>{const q=p.asks[0];if(q&&!(i===0&&q.k===o.ask))A(i,{t:'answer',id:q.id,v:ans(i,q)})});if(m.asks[0]?.k!==o.ask)throw Error('no '+o.ask)}
  if(o.to)go(o.to);if(o.coins)m.coins=o.coins;

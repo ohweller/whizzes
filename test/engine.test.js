@@ -78,3 +78,5 @@ test('prices match the owner\'s rulebook photos',async()=>{const{BOOKS}=await im
 test('yellow set 2 doubles the number, then adds bonuses',()=>{const g=B('y',2,{books:{y:2,r:1}});run(g,0,['o1','y1','r2']);A.equal(g.players[0].pos,1+1+4+1);});
 test('two players, no black chips: nobody moves (owner confirmed)',()=>{const g=mk({n:2});run(g,0,['g2']);run(g,1,['g4']);rest(g);for(const i of[0,1]){A.equal(rep(g,i,'black').length,0);}
   const h=mk({n:2});run(h,0,['k1']);run(h,1,['g4']);rest(h);A.equal(rep(h,1,'black').length,0);A.equal(rep(h,0,'black')[0].ruby,1);});
+
+test('a saved game on a card that no longer exists: nobody is left waiting',async()=>{const {mend}=await import('../src/data.js');const g=E.newGame({seed:5,events:false,players:[0,1].map(i=>({name:'p'+i}))});g.event='gonecard';g.players[1].st='out';g.players[0].ready='draw';A.deepEqual(E.waitingOn(g),[]);mend(g);A.equal(g.event,null);A.deepEqual(E.waitingOn(g),[0]);A.ok(E.act(g,0,{t:'draw'}).ok);});

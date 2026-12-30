@@ -84,7 +84,8 @@ export const EXTRAS = {
 // Cards taken out of the deck may still sit in a game saved before that. Drop them, so the game goes on without them.
 // The number on a space is the coins it pays, so what you stand on is what you can spend. From 15 on, two spaces in a row share a number.
 export const spaceNo=n=>TRACK[Math.max(0,Math.min(53,n))].coins;
-export function mend(g){if(g&&Array.isArray(g.deck)){g.deck=g.deck.filter(e=>Object.hasOwn(EVENTS,e));if(!g.deck.length)g.deck=Object.keys(EVENTS);if(g.event&&!Object.hasOwn(EVENTS,g.event))g.event=null;}return g;}
+export function mend(g){if(g&&Array.isArray(g.deck)){g.deck=g.deck.filter(e=>Object.hasOwn(EVENTS,e));if(!g.deck.length)g.deck=Object.keys(EVENTS);if(g.event&&!Object.hasOwn(EVENTS,g.event)){g.event=null;for(const p of g.players||[])if(p?.ready)p.ready=null;}} // that card may have had everyone waiting to draw in step: let them choose again
+  return g;}
 export const EVENTS = {
   tailwind:{t:'Tailwind',kind:'round',d:'Your first chip moves 2 extra.'},
   calm:{t:'Calm Fire',kind:'round',d:'Your white limit is 1 higher.'},

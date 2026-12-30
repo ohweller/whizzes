@@ -10,7 +10,7 @@ def join(b,code,name,**k):
     p=phone(b,name,url=URL+'#'+code,**k);p.fill('#nm',name);tap(p,'joinroom');wait(p,"__whizz.F.room&&(__whizz.F.room.lobbyOk||__whizz.F.room.offer||__whizz.F.room.X)",20000);return p
 def begin(ps):tap(ps[0],'netstart');[wait(p,"__whizz.S().screen==='game'") for p in ps]
 def end(p,change="") :# host only: play the rest of the game out inside the rules, then show it
-    p.evaluate("(ch)=>{const r=__whizz.F.room,E=__whizz.E,g=r.X.g;let k=0;while(g.phase!=='over'&&k++<9000){const i=E.waitingOn(g)[0],p=g.players[i],q=p.asks[0];let a;if(q){const v={event:()=>q.opts.at(-1),peek:()=>null,putback:()=>true,aside:()=>q.chips.map(()=>'pot'),fizzle:()=>'points',start:()=>'pot',pick:()=>q.opts[0],boost:()=>0,trade:()=>0,upgrade:()=>null}[q.k]();a={t:'answer',id:q.id,v};}else a=g.phase==='shop'?{t:'buy',cart:[]}:g.phase==='gems'?{t:'gems',plan:[]}:{t:p.pot.length<3?'draw':'stop'};const z=E.act(g,i,a);if(!z.ok)throw Error(q?.k+z.err);}r.castX();}",change)
+    p.evaluate("(ch)=>{const r=__whizz.F.room,E=__whizz.E,g=r.X.g;let k=0;while(g.phase!=='over'&&k++<9000){const i=E.waitingOn(g)[0],p=g.players[i],q=p.asks[0];let a;if(q){const v={event:()=>q.opts.at(-1),peek:()=>null,putback:()=>true,flip:()=>false,aside:()=>q.chips.map(()=>'pot'),fizzle:()=>'points',start:()=>'pot',pick:()=>q.opts[0],boost:()=>0,trade:()=>0,upgrade:()=>null}[q.k]();a={t:'answer',id:q.id,v};}else a=g.phase==='shop'?{t:'buy',cart:[]}:g.phase==='gems'?{t:'gems',plan:[]}:{t:p.pot.length<3?'draw':'stop'};const z=E.act(g,i,a);if(!z.ok)throw Error(q?.k+z.err);}r.castX();}",change)
 @case
 def lobby_refresh(b):
     h,c=new(b);tap(h,'badd');h.reload();wait(h,"__whizz.F.room?.isHost");assert h.evaluate("[__whizz.F.room.code,__whizz.F.room.bots.length,__whizz.S().screen].join()")==c+',1,room'
@@ -142,7 +142,7 @@ def die_then_buy(b):
 @case
 def scores_hidden(b):
     # the Scores sheet was open when the round ended: it must not show the new totals before the step screens do
-    h,c=new(b);g=join(b,c,'Sam');begin([h,g]);clear(g);clear(h);g.evaluate("__whizz.F.act({t:'stop'})");wait(g,"__whizz.S().g.players[1].st==='out'");g.wait_for_timeout(200);tap(g,'menu');g.wait_for_selector('.sheet .board')
+    h,c=new(b);g=join(b,c,'Sam');begin([h,g]);clear(g);clear(h);rig(h,"g.event=null;P.forEach(p=>p.asks=[]);");g.wait_for_timeout(200);g.evaluate("__whizz.F.act({t:'stop'})");wait(g,"__whizz.S().g.players[1].st==='out'");g.wait_for_timeout(200);tap(g,'menu');g.wait_for_selector('.sheet .board')
     finish_round(h,[h]);wait(g,"!['draw','score'].includes(__whizz.S().g.phase)");g.wait_for_timeout(300);assert not g.query_selector('.sheet .board') and g.query_selector('.sheet .plan')
 @case
 def slow_reader(b):
