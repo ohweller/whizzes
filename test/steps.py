@@ -25,6 +25,7 @@ JS=r'''([seed,exp,hot])=>{let z=seed;const R=n=>{z=(z*48271)%2147483647;return z
      $$('.dcol').forEach((c,i)=>{const w=names[i],j=w==='You'?0:+w.slice(1);run[j]+=pts(c.querySelector('.dgot .sr'));});
      const t=$$('.stot .srun').map(num);if(t.join()!==run.join())say(T,t,'not',run);if($$('.stot .ahead').length!==(Math.max(...run)?run.filter(x=>x===Math.max(...run)).length:0))say(T,'leader not marked');}
    else{const L=$$('.srow li,.crow');if(L.length!==n)say(T,'players missing');L.forEach((e,i)=>{for(const z of e.querySelectorAll('.spay,.prz,.ccell.paid b'))run[i]+=pts(z);const t=num(e.querySelector('.srun'));if(t!==run[i])say(T,'P'+i,'says',t,'should be',run[i],e.innerText.replace(/\s+/g,' '));});}
+   {const c=$$('.rv .pt').map(num);if(c.length&&c.join()!==run.slice(1).join())say(T,'the cards behind give away',c,'but so far it is',run.slice(1));}
    const before=h.gid;if(!tap('dice')){say(T,'no way on',sheet().innerText);break;}}
   if(sheet()?.querySelector('.plan,.rank'))say('the steps did not lead on',sheet().getAttribute('aria-label'));
   Object.assign(S,{res:r-1,dice:r,di:0,again:false});redraw();if(!sheet()?.querySelector('.rank'))say('no results page');

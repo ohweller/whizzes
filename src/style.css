@@ -264,3 +264,14 @@ button:focus-visible{outline:3px solid #2F7FD6;outline-offset:2px}
 .dchip{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#0000;border:2px dashed currentColor;opacity:.6;font-style:normal;font-weight:800}
 .sums{width:100%;table-layout:auto}.sums th{font-size:13px;padding:6px 2px;vertical-align:bottom}.sums th .ic{display:block;width:18px;height:18px;margin:0 auto 2px}.sums td{padding:8px 2px;text-align:center}.sums td:first-child{text-align:left}.sums .zip{opacity:.5}.sw{display:flex;align-items:center;gap:6px;min-width:0}.sw b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26vw}@media(max-width:350px){.sums th{font-size:12px}.sw b{display:none}}
 .board li>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.board li>:not(b){flex:none}.aw{grid-template-columns:repeat(2,minmax(0,1fr))}.aw b{overflow-wrap:anywhere}
+
+/* small signs for people who know the board and do not read */
+.flg{color:#C2411B}[data-theme=night] .flg,[data-theme=pine] .flg{color:#F08A62}
+.ratm rect{fill:#fff;stroke:#E58A9A;stroke-width:2}.ratm path{fill:none;stroke:#D9617A;stroke-width:3;stroke-linecap:round}.ratm text{font-size:15px;font-weight:800;fill:#1B2F29;text-anchor:middle}
+.swap{display:flex;justify-content:center;align-items:center;gap:12px;margin:4px 0 12px;font-size:22px}.swap .ic{width:24px;height:24px}.swap .arr{width:22px;height:22px}.swaps{display:flex;justify-content:center;gap:28px;margin-top:8px}.swaps .swap{margin:0}
+.fromto{display:inline-flex;align-items:center;gap:5px;font-weight:750}.fromto .arr{width:15px;height:15px}
+.row[data-a^="plan:"] .cost{background:var(--gold);color:#2A1E05;border-radius:12px;padding:7px 12px;font-weight:800}.row[data-a^="plan:"][disabled] .cost{background:none}
+.sp .pt:not(.first){box-shadow:inset 0 0 0 1.5px #ffffff3d;border-radius:9px;padding:1px 6px 1px 4px}
+.fz .chip{vertical-align:-3px;margin-right:2px}.news .chip{vertical-align:middle;margin-right:4px}
+.nodie{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;color:var(--soft);font-size:16px}.nodie span{position:relative;display:grid}.nodie .ic{width:30px;height:30px}.nodie .nox{position:absolute;inset:-3px;width:36px;height:36px}
+.tsp .ic{margin:0 1px}
