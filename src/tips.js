@@ -2,7 +2,7 @@
 import {BUYS,BUY_GAMES,HABITS} from './tipsdata.js';
 import {EASY,EASY_WIN,EASY_GAMES} from './easyplan.js';
 import {PUZZLES} from './puzzles.js';
-import {TRACK,BOOKS,COLOURS,SET_NAMES} from './data.js';
+import {spaceNo,TRACK,BOOKS,COLOURS,SET_NAMES} from './data.js';
 import * as E from './engine.js';
 import {hint,warn,plan,goal,PARTS,buyRow,basketName,chipName} from './coach.js';
 const num=n=>n.toLocaleString('en-US'),whole=n=>Math.round(Math.abs(n)),wins=n=>`${n} ${n===1?'win':'wins'}`;
@@ -38,7 +38,7 @@ export function tipsUI(U){ // U: S,ic,btn,chip,st,esc,sheet,cfg,held,mi,save
       return`<tr><th scope="row">${st('coin',c)}</th><td>${ties.length?'<small>Too close to call</small>':''}<span class="tbs">${[row[0],...ties.slice(0,2)].map(x=>basket(x.b)).join('<em>or</em>')}</span>${more>0?`<small>and ${more} more</small>`:''}</td><td><b>${plus(row[0].win)}</b></td></tr>`;}).join('')}</tbody></table>`;}
   function tips(t){
     const P=EASY,b=P.buy[t.set],pc=x=>Math.round(100*x)+'%',card=(n,when,rules,buy)=>`<div class="tpart"><i>${n+1}</i><div><small>${when}</small><b>${PARTS[n].t}</b><p>${PARTS[n].s}</p><ul>${rules.map(x=>`<li>${x}</li>`).join('')}</ul>${buy?`<p class="tl">Buy the first one you can afford, then the next one that fits:</p><span class="tbs">${buy.map(c=>chip(c,36)).join('<em>›</em>')}</span>`:''}</div></div>`;
-    const stop=j=>`Get to space ${P.goal[j]} first. Until then, only stop if the chance to fizzle is over ${pc(P.before[j])}.`,after=j=>`Past space ${P.goal[j]}, stop when it is over ${pc(P.after[j])}.`;
+    const stop=j=>`Get to space ${spaceNo(P.goal[j])} first. Until then, only stop if the chance to fizzle is over ${pc(P.before[j])}.`,after=j=>`Past space ${spaceNo(P.goal[j])}, stop when it is over ${pc(P.after[j])}.`;
     return`<h3>Chip rules</h3>${seg('tpset',[1,2,3,4,5,6].map(n=>[n,n]),t.set,'Chip set')}<p class="note">Set ${t.set}: ${SET_NAMES[t.set]}${t.set>4?', with the expansion':''}.</p>
     <h3>The whole plan</h3>
     ${card(0,'Rounds 1 to 3',[stop(0),after(0),'If you fizzle, go shopping.'],b[0])}

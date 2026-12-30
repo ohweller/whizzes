@@ -3,7 +3,7 @@
 // - chipText / eventText hold a short code of the words they were checked against. If you change the words, play the
 //   scenario through again in your head, fix it if needed, then copy in the new code from the error message.
 import test from 'node:test';import A from 'node:assert/strict';
-import * as E from '../src/engine.js';import {TRACK,BOOKS,EVENTS,TWISTS,EXTRAS,DIE,TUBES,START_BAG,SUPPLY,MAX_PLAYERS,COLOURS,VERSIONS,VARIED,supplyFor,mend} from '../src/data.js';
+import * as E from '../src/engine.js';import {spaceNo,TRACK,BOOKS,EVENTS,TWISTS,EXTRAS,DIE,TUBES,START_BAG,SUPPLY,MAX_PLAYERS,COLOURS,VERSIONS,VARIED,supplyFor,mend} from '../src/data.js';
 import {HOWTO,RULES,MARK,fill} from '../src/rules.js';import {decide,LEVELS} from '../src/bots.js';
 import {Room,DAY,sound} from '../src/room.js';import {world} from './fakenet.js';
 /* ---- playing ---- */
@@ -41,7 +41,7 @@ test('a round, step by step',()=>{says('1. If event cards are on','2. Players wh
   A.ok(E.newGame({seed:1,players:[{name:'a'},{name:'b'}],books:{}}).event);A.equal(mk().event,null);
   const g=mk();run(g,1,['o1','o1','o1']);D(g,0);D(g,0);A.equal(g.players[2].pot.length,0,'nobody waits for a turn');S(g,0);S(g,1);A.equal(g.phase,'draw','scored only when all have finished');S(g,2);auto(g,g=>g.phase==='shop');
   g.players.forEach(p=>{p.coins=5;p.rubies=2;});const n=g.players[1].bag.length+g.players[1].pot.length;ok(buy(g,1,['b1']));ok(buy(g,0,[]));ok(buy(g,2,[]));A.equal(g.phase,'gems');for(const i of[0,1,2])ok(E.act(g,i,{t:'gems',plan:[]}));A.equal(g.round,2);const p=g.players[1];A.equal(p.bag.length,n+1);A.equal(p.pot.length,0);});
-test('moving, chip timing and the end of the road',()=>{says('A chip moves you up the road by its number.','A [g2] moves you 2 spaces.','Blue, red and yellow chips do their trick as you draw. Black, green and purple chips do theirs after everyone stops.','a few different rules, called Sets','The road ends at the big pot in the cabin fireplace, space 53. It is worth 35 coins and 15 points.','Each chip moves you up the road by its number');
+test('moving, chip timing and the end of the road',()=>{says('A chip moves you up the road by its number.','A [g2] moves you 2 spaces.','Blue, red and yellow chips do their trick as you draw. Black, green and purple chips do theirs after everyone stops.','a few different rules, called Sets','The road ends at the big pot in the cabin fireplace. It is worth 35 coins and 15 points.','Each chip moves you up the road by its number');
   const g=mk();run(g,0,['g2']);A.equal(g.players[0].pos,2);
   for(const k of VARIED){A.ok(VERSIONS[k]>1);for(let v=1;v<=VERSIONS[k];v++)A.equal(BOOKS[k][v].when,'bry'.includes(k)?'draw':'end',k+v);}for(const v in BOOKS.k)A.equal(BOOKS.k[v].when,'end');
   at(g,0,51);run(g,0,['g4']);A.equal(E.score(g.players[0]),53);A.equal(TRACK.length-1,53);A.equal(TRACK[53].coins,35);A.equal(TRACK[53].pts,15);});
@@ -49,8 +49,8 @@ test('whites',()=>{says('add up. A total of 7 is safe. Over 7, your pot fizzles.
   for(const w of['w1','w2','w3']){const g=mk();run(g,0,['w3','w3','w1']);A.ok(!g.players[0].boom);run(g,0,['g4','r4','o1']);A.ok(!g.players[0].boom);const p=g.players[0].pos;run(g,0,[w]);A.ok(g.players[0].boom);A.equal(g.players[0].pos,p+ +w[1]);A.ok(!E.act(g,0,{t:'draw'}).ok);}
   const pic=HOWTO[1][2].match(/w\d/g),g=mk();run(g,0,pic);A.ok(g.players[0].boom,'the picture shows a fizzle');
   const y=mk({y:3});run(y,0,['y1']);A.equal(E.limit(y,y.players[0]),8);A.equal(E.limit(withEvent('calm'),y.players[1]),8);});
-test('stopping and the space you score',()=>{says('You can stop after any chip.','You score the space just past your last chip. It shows your coins, your points, and sometimes a ruby.','your last chip is on space 15. You score space 16: [coin 15] [star 3] [ruby 1]','You score the space just past your last chip: coins');
-  const g=mk();run(g,0,['o1']);S(g,0);const h=mk();run(h,1,['o1']);at(h,0,14);run(h,0,['o1']);const p=h.players[0];A.equal(p.pot[0].at,15);A.equal(E.score(p),16);rest(h);A.equal(rep(h,0,'space')[0].ruby,1);auto(h,h=>h.phase==='shop');A.equal(rep(h,0,'score')[0].pts,3);A.equal(p.coins,15);
+test('stopping and the space you score',()=>{says('You can stop after any chip.','You score the space just past your last chip. It shows your coins, your points, and sometimes a ruby.','your last chip is on space 12. You score space 13: [coin 13] [star 2] [ruby 1]','The number on a space is the coins it pays. Further up the road, two spaces in a row can share a number.','You score the space just past your last chip: coins');
+  const g=mk();run(g,0,['o1']);S(g,0);const h=mk();run(h,1,['o1']);at(h,0,11);run(h,0,['o1']);const p=h.players[0];A.equal(p.pot[0].at,12);A.equal(E.score(p),13);A.deepEqual([13,15,16,17,18,53].map(spaceNo),[13,15,15,16,16,35]);A.ok(TRACK.every((t,i)=>!i||t.coins>=TRACK[i-1].coins));rest(h);A.equal(rep(h,0,'space')[0].ruby,1);auto(h,h=>h.phase==='shop');A.equal(rep(h,0,'score')[0].pts,2);A.equal(p.coins,13);
   A.equal(HOWTO[2][2],'[coin 15] [star 3] [ruby 1]');A.ok(TRACK.some(t=>!t.ruby));});
 test('flask',()=>{says('puts it back in your bag, and you move back too','only works on the chip you just drew. It cannot undo a fizzle.','It is empty after one use. Refill it for 2 rubies at the end of a round.','The flask puts back a white you just drew.');
   const F=(g)=>E.act(g,0,{t:'flask'});let g=mk();run(g,0,['o1','w3']);const n=g.players[0].bag.length;ok(F(g));A.equal(g.players[0].pos,1);A.equal(g.players[0].bag.length,n+1);A.ok(!g.players[0].flask);run(g,0,['w1']);A.ok(!F(g).ok);
@@ -68,7 +68,7 @@ test('bonus die',()=>{says('6 sides: 1 point, 1 point, 2 points, a ruby, start u
     // this pot has two greens in last place (2 rubies), ends on space 9 (1 ruby) and shows 1 point
     if(g.phase==='shop')A.deepEqual([p.pts,p.rubies,p.start,p.bag.filter(c=>c==='o1').length].map((x,i)=>x-b[i]),[(f==='pt1'?1:f==='pt2'?2:0)+TRACK[9].pts,(f==='ruby'?1:0)+2+1,f==='start'?1:0,f==='orange'?1:0]);}
   for(const f in hit)A.ok(Math.abs(hit[f]/900-(f==='pt1'?2:1)/6)<.06,f);});
-test('after a fizzle',()=>{says('You do not roll the bonus die for the furthest pot.','You still get prizes from your chips, and the ruby if your space has one.','on space 19 you pick [star 4] or [coin 17]','If you pick the points, you can still spend rubies.','Pick the points or the shopping, not both. You also miss the bonus die, which goes to the furthest safe pot.');
+test('after a fizzle',()=>{says('You do not roll the bonus die for the furthest pot.','You still get prizes from your chips, and the ruby if your space has one.','on space 17 you pick [star 4] or [coin 17]','If you pick the points, you can still spend rubies.','Pick the points or the shopping, not both. You also miss the bonus die, which goes to the furthest safe pot.');
   for(const pick of['points','shop']){const g=mk({p:1}),p=g.players[0];at(g,0,8);run(g,0,['w3','w3','p1','w3']);A.equal(E.score(p),19);p.rubies=2;rest(g);A.equal(rep(g,0,'die').length,0);A.equal(rep(g,0,'purple')[0].pts,1);A.equal(p.asks[0].pts,4);A.equal(p.asks[0].coins,17);const b=p.pts;N(g,0,'fizzle',pick);auto(g,g=>g.phase==='shop');A.equal(p.pts-b,pick==='points'?4:0);A.equal(p.coins,pick==='shop'?17:0);
     if(pick==='points'){A.ok(!buy(g,0,['o1']).ok);for(const i of[1,2])ok(buy(g,i,[]));A.equal(g.phase,'gems');ok(E.act(g,0,{t:'gems',plan:['pot']}));}}
   A.equal(HOWTO[3][2],'[star 4] or [coin 17]');const h=mk();run(h,0,['w3','w3','w2']);rest(h);A.equal(rep(h,0,'space').length,1);});

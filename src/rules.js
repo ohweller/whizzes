@@ -39,7 +39,7 @@ export const RULES=[
     'A chip moves you up the road by its number. A [g2] moves you 2 spaces.',
     'Blue, red and yellow chips do their trick as you draw. Black, green and purple chips do theirs after everyone stops.',
     'Every color has a few different rules, called Sets. Tap a chip to see the rule in this game.',
-    'The road ends at the big pot in the cabin fireplace, space 53. It is worth 35 coins and 15 points.']},
+    'The road ends at the big pot in the cabin fireplace. It is worth 35 coins and 15 points.']},
   {id:'whites',title:'Whites and fizzling',lines:[
     'The numbers on your white chips add up. A total of 7 is safe. Over 7, your pot fizzles.',
     'Example: [w3] [w3] [w1] makes 7, so you are safe. Any other white now makes you fizzle.',
@@ -48,8 +48,9 @@ export const RULES=[
     'Some chips and event cards let you go higher than 7.']},
   {id:'stop',title:'Stopping',lines:[
     'You can stop after any chip.',
+    'The number on a space is the coins it pays. Further up the road, two spaces in a row can share a number.',
     'You score the space just past your last chip. It shows your coins, your points, and sometimes a ruby.',
-    'Example: your last chip is on space 15. You score space 16: [coin 15] [star 3] [ruby 1]']},
+    'Example: your last chip is on space 12. You score space 13: [coin 13] [star 2] [ruby 1]']},
   {id:'flask',title:'The flask',lines:[
     'Just drew a white you do not want? The flask puts it back in your bag, and you move back too.',
     'It only works on the chip you just drew. It cannot undo a fizzle.',
@@ -67,7 +68,7 @@ export const RULES=[
   {id:'fizzle',title:'If you fizzled',lines:[
     'You do not roll the bonus die for the furthest pot.',
     'You still get prizes from your chips, and the ruby if your space has one.',
-    'Then pick one: the points, or the coins to go shopping. Example: on space 19 you pick [star 4] or [coin 17].',
+    'Then pick one: the points, or the coins to go shopping. Example: on space 17 you pick [star 4] or [coin 17].',
     'If you pick the points, you can still spend rubies.']},
   {id:'shop',title:'Shopping',lines:[
     'Buy up to 2 chips each round. They must be different colors.',
