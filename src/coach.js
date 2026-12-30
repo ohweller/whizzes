@@ -128,7 +128,9 @@ function answer(g,p,q,v){
   switch(q.k){
     case'near':return{b:'Pick any',t:'In our tests they all win about the same'};
     case'ess':{const z=isFinal(g)?null:E.prizeAt(p,v);return{b:v===q.opts[0]?`Stay on ${v}`:`Go down to ${v}`,t:z?`It pays ${prizeText(z)}`:'It is worth the most here'};}
-    case'event':return EV[v]?{b:EV[v],t:v==='sip'?'You are behind, so a gamble helps':v==='no'&&q.opts.includes('sip')?'You are in front, so no need to gamble':'Worth the most from here'}:q.ev==='bets'?{b:`Guess ${v}`,t:'About 3 in 10 pots fizzle'}:chipOr('Worth the most from here','None');
+    case'flip':return v?{b:'Flip it',t:'You are behind, so a gamble helps'}:{b:'Keep the points',t:'You are in front, so no need to gamble'};
+    case'event':if(q.ev==='poker')return{b:`Bet ${v}`,t:v==='3'?'You start in front, so bet big':'You have ground to make up, so bet small'};if(q.ev==='potluck')return{b:`Give the ${chipName(v)}`,t:'It costs you little, and the priciest gift wins rubies'};if(v==='short'||v==='trail')return v==='short'?{b:'Take the shortcut',t:'Your bag is light on whites'}:{b:'Stay on the trail',t:'Your bag has a lot of whites'};
+      return EV[v]?{b:EV[v],t:v==='sip'?'You are behind, so a gamble helps':v==='no'&&q.opts.includes('sip')?'You are in front, so no need to gamble':'Worth the most from here'}:q.ev==='bets'?{b:`Guess ${v}`,t:'About 3 in 10 pots fizzle'}:chipOr('Worth the most from here','None');
     case'peek':return v===null?{b:'Put them back',t:'None of these helps you enough'}:{b:`Place the ${chipName(q.chips[v])}`,t:q.chips[v][0]==='w'?'It is worth the extra whites':'It moves you up and is not white'};
     case'putback':return{b:'Put it back',t:'Fewer whites means safer draws'};
     case'aside':return{b:'Put them in your pot',t:'Every space counts'};

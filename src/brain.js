@@ -4,7 +4,7 @@
 // It never reads the order of a bag, the seed or the coming event cards. The twin of sim/net2.h, dp2.h and pol2.h: keep them in step.
 import {TRACK,TAILS} from './data.js';
 import {book,val,has,isFinal,acts,potsHidden,canFlask,shopList,maxBuy,fizzleChance,buyable} from './engine.js';
-import {NET} from './brainnet.js';import {lastLeaf} from './closer.js';
+import {NET} from './brainnet.js';import {lastLeaf,ODD} from './closer.js';
 const KINDS=['b1','b2','b4','g1','g2','g4','k1','o1','p1','r1','r2','r4','w1','w2','w3','y1','y2','y4'],ID={};KINDS.forEach((c,i)=>ID[c]=i);
 const VAL=KINDS.map(val),COL=KINDS.map(c=>c[0]),B1=0,G1=3,K1=6,O1=7,P1=8,R1=9,W1=12,Y1=15,WHITE=KINDS.map(c=>+(c[0]==='w'));
 const VK=[0,1,2,3,4,5,-1,-1,6,7,8,9,-1,-1,-1,10,11,12]; // chips whose worth depends on the version of their color
@@ -135,4 +135,4 @@ export function brainPeek(g,i,usual){const s=begin(g,i,1),z=new St().from(s);z.f
 // ---- the games it has practiced. Anything else is played as Hard does.
 const table=g=>g.players.length<=4&&g.cfg.rounds===9&&!g.cfg.essence&&!g.cfg.tubes&&!g.cfg.big&&!g.cfg.books.t&&book(g,'k')<3&&!g.cfg.twists.finale&&['g','b','r','y','p'].every(k=>g.cfg.books[k]>=1&&g.cfg.books[k]<=4);
 export const knowsShop=table;
-export const knowsDraw=(g,p)=>table(g)&&!potsHidden(g)&&!has(g,'stampede')&&!has(g,'rapids')&&!has(g,'echo')&&p.pos<52&&!p.hold?.length;
+export const knowsDraw=(g,p)=>table(g)&&!potsHidden(g)&&!has(g,'stampede')&&!ODD.has(g.event)&&!has(g,'rapids')&&!has(g,'echo')&&p.pos<52&&!p.hold?.length;

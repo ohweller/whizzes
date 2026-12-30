@@ -109,7 +109,20 @@ export const EVENTS = {
   bigfoot:{t:'Bigfoot Photo',kind:'round',d:'The safe pot that stops nearest to Bigfoot scores 2 points. Right on his space also wins a ruby.'},
   fireworks:{t:'Fireworks Show',kind:'round',d:'Boom! Every pot that fizzles rolls the bonus die.'},
   thermos:{t:'Mystery Thermos',kind:'now',d:'Take a sip and it is a coin flip: your white limit is 2 higher this round, or 1 lower.',ask:['sip','no']},
-  rapids:{t:'White Water',kind:'round',d:'Every white moves double, but your white limit is 1 lower.'}
+  rapids:{t:'White Water',kind:'round',d:'Every white moves double, but your white limit is 1 lower.'},
+  skunk:{t:'Skunk!',kind:'round',d:'Everyone draws in step. If you have the skunk and place a white, it runs to the next player. Whoever has it at the end loses 2 points.'},
+  avalanche:{t:'Avalanche',kind:'round',d:'Everyone draws in step. Each time a pot fizzles, everyone still drawing slides back 2 spaces.'},
+  goldrush:{t:'Gold Rush',kind:'round',d:'Everyone draws in step. The first to reach the gold without a fizzle grabs 2 rubies.'},
+  potluck:{t:'Potluck',kind:'now',d:'Secretly give away a chip that is not white. The gifts are mixed and dealt back out, for good. The priciest gift wins 2 rubies.',ask:['chip']},
+  double:{t:'Double or Nothing',kind:'round',d:'After you stop safely, you may flip a coin. The points on your space double or vanish. You keep your coins.'},
+  poker:{t:'Poker Night',kind:'now',d:'Secretly bet 1 to 3 points. The furthest pot that does not fizzle wins all the other bets.',ask:['1','2','3']},
+  shortcut:{t:'Shortcut',kind:'now',d:'Take the shortcut and start 6 spaces ahead, but your white limit is 2 lower. Or stay on the trail.',ask:['short','trail']},
+  lightning:{t:'Lightning Strike',kind:'round',d:'If you fizzle, lightning pulls one more chip from your bag. If it is not white, your pot is saved and you stop there.'},
+  geyser:{t:'Geyser',kind:'round',d:'Hit exactly 7 in whites and shoot ahead 5 spaces.'},
+  lights:{t:'Lights Out',kind:'round',d:'Your whites and your fizzle chance are hidden. Remember what you drew and trust your gut.'},
+  goat:{t:'Hungry Goat',kind:'round',d:'The goat eats the first white you draw. You get it back after this round.'},
+  rope:{t:'Rope Team',kind:'round',d:'You are tied to a rival. If nobody on your rope fizzles, you each score 3 points.'},
+  treasure:{t:'Treasure Map',kind:'round',d:'An X marks one space. Land right on it without a fizzle and win a surprise chip.'}
 };
 export const TWISTS = {
   rich:{t:'Rich Start',d:'Everyone starts with 3 rubies.'},

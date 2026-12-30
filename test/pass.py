@@ -104,7 +104,7 @@ def sets(b): # every chip version that asks something, with tubes and all the ex
 def together(b):full(b,'together',['Hailey','Sam','Jo'],bots=1,cfg=dict(rounds=5,events=True,twists=dict(together=True)),shots='tog',reload=True,sizes=True);full(b,'secret',['Hailey','Sam'],cfg=dict(rounds=5,events=False,books=dict(g=1,b=1,r=2,y=1,p=1),twists=dict(together=True,hidden=True)),shots='sec',reload=True)
 def cards(b): # each event card once, put on top of the pile before round 2
     p=new(b);H=p.home
-    for e in p.evaluate("()=>0") or ['stampede','raccoon','bets','samples','clean','headstart','swap','underdog','fog']:
+    for e in p.evaluate("()=>0") or os.environ.get('CARDS','').split() or ['stampede','raccoon','bets','samples','clean','headstart','swap','underdog','fog','skunk','avalanche','goldrush','potluck','double','poker','shortcut','lightning','geyser','lights','goat','rope','treasure']:
         p.context.close();p=new(b);setup(p,['Hailey','Sam','Jo'],cfg=dict(rounds=5,events=True));tap(p,'pstart')
         c=go(p,[],until=lambda s:s['ph'] in('shop','gems') and s['r']==1);p.evaluate("e=>{const g=__whizz.S().g;g.deck.push(e);g.players.forEach(p=>p.rubies+=2)}",e)
         c=go(p,[],shots='card-'+e,sizes=e in('stampede','headstart'),until=lambda s:s['r']==3);assert e in c['cards'];assert not p.bad and not errs,(p.bad,errs);print('ok  card',e,'covers in round 2:',c['covers'].get(2,0),'asks',c['asks'],flush=True)

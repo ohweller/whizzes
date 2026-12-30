@@ -3,7 +3,7 @@
 import {TRACK,BOOKS,UNLOCK,TUBES} from './data.js';
 import {LEVEL_BLOCKS,STYLE_BLOCKS,OLD_NAMES,DEFAULT} from './botbook.js';import {VALUES,BLACKS,BLACKS_ALONE} from './buyvalues.js';import {PLANS} from './plans.js';import {closer,canClose} from './closer.js';import {load,brainShop,brainDraw,brainPeek,knowsShop,knowsDraw} from './brain.js';
 import {RATING,potBonus,chipBonus,thriftBonus,extraMove,pickSpace} from './essencebots.js';
-import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden,twinsOk,secondOff,cartCost,echo} from './engine.js';
+import {book,moveOf,wouldFizzle,fizzleChance,score,canFlask,shopList,maxBuy,gemMoves,isFinal,heat,limit,has,val,acts,actsAs,bowlPts,spilling,lastPlaced,potsHidden,twinsOk,secondOff,cartCost,echo,tailsBetween} from './engine.js';
 // Lists the levels. The level:style names and the names from earlier versions are in here too, so every
 // Object.hasOwn(LEVELS,bot) check accepts them, but they stay out of Object.keys and Object.entries.
 export const LEVELS={},STYLES=STYLE_BLOCKS;export {DEFAULT};
@@ -127,10 +127,22 @@ const useNow=(g,p)=>(p.hold||[]).findIndex(c=>!wouldFizzle(g,p,c));
 function eventMove(g,p,m){if(g.phase!=='draw'||!m||p.st!=='draw')return m;const r=p.shield>0?0:fizzleChance(g,p),R=g.players.filter(q=>q!==p);
   if(g.event==='echo'&&p.pot.length){const v=echo(g,p);if(m.t==='draw'&&v>=3&&r>(v>3?.12:.2))return{t:'stop',forEvent:1};if(m.t==='stop'&&v<2&&r<.24&&p.bag.length&&p.pos<50)return{t:'draw',forEvent:1};}
   if(g.event==='bigfoot'&&m.t==='draw'&&r>.08){const d=Math.abs(score(p)-g.foot);if(d<=1&&!R.some(q=>!q.boom&&Math.abs(score(q)-g.foot)<d))return{t:'stop',forEvent:1};}
+  const e=g.event,go={t:'draw',forEvent:1},halt={t:'stop',forEvent:1},can=p.bag.length&&p.pos<50;
+  // Points that hang on not fizzling: stop a little sooner.
+  if(m.t==='draw'&&(e==='rope'&&r>.24&&p.rope?.every(i=>!g.players[i].boom)))return halt;
+  // In the dark a bot loses count now and then too. What it gets wrong hangs only on what everyone can see.
+  if(e==='lights'&&r>.08&&r<.45&&(p.pos*7+p.bag.length*5+p.id*3+g.round)%7===0)return m.t==='stop'?can?go:m:halt;
+  if(m.t!=='stop'||!can)return m;
+  if(e==='lightning'&&!p.strike&&r*p.bag.filter(c=>c[0]==='w').length/p.bag.length<.17)return go;
+  if(e==='skunk'&&g.skunk===p.id&&p.pts>1&&r<.27&&p.bag.some(c=>c[0]==='w'&&!wouldFizzle(g,p,c)))return go;
+  if(e==='goldrush'&&!g.gold&&r<.3&&p.bag.filter(c=>!wouldFizzle(g,p,c)&&score(p)+moveOf(g,p,c)>=g.foot).length>p.bag.length*.4)return go;
+  if(e==='treasure'&&!p.found&&r<.28&&p.bag.filter(c=>!wouldFizzle(g,p,c)&&score(p)+moveOf(g,p,c)===g.foot).length>=p.bag.length*.3)return go;
   return m;}
+// Cards that change what a stop or a draw is worth.
+const ONMOVE=new Set(['echo','bigfoot','rope','lightning','skunk','goldrush','treasure','lights']);
 // The usual move, with the Essence extras first when they are in the game.
 export function decide(g,i,rand=Math.random,level){
-  const p=g.players[i],q=p?.asks[0];if(q)return usual(g,i,rand,level);if(g.event==='echo'||g.event==='bigfoot'){const m=eventMove(g,p,usual(g,i,rand,level));if(m?.forEvent)return{t:m.t};if(!g.cfg.essence&&!g.helpers)return m;}
+  const p=g.players[i],q=p?.asks[0];if(q)return usual(g,i,rand,level);if(ONMOVE.has(g.event)){const m=eventMove(g,p,usual(g,i,rand,level));if(m?.forEvent)return{t:m.t};if(!g.cfg.essence&&!g.helpers)return m;}
   if(!g.cfg.essence&&!g.helpers)return usual(g,i,rand,level);
   if(g.phase==='draw'?p.st!=='draw'||p.ready:g.phase==='shop'?p.cart:g.phase==='gems'?p.rdone:true)return usual(g,i,rand,level);
   const m=g.phase==='draw'?usual(g,i,rand,level):null,lv={...levelOf(level||p.bot),slips:0};let one;
@@ -144,7 +156,11 @@ function usual(g,i,rand=Math.random,level){
     switch(q.k){
       case'near':{let b=null,bv=-99;for(const k of q.opts){const v=RATING[k]+(rand()-.5)*12;if(v>bv){bv=v;b=k;}}return A(b);} // they are close to even, so a little chance keeps the table varied
       case'ess':return A(pickSpace(g,p,q.opts));
-      case'event':{const o=q.opts;if(o.includes('sip'))return A(g.players.some(q=>q.pts>p.pts)?'sip':'no');if(q.ev==='bets')return A(String(Math.max(0,Math.min(o.length-1,Math.round(g.players.length*.3+rand()-.5)))));if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
+      case'flip':{const top=Math.max(...g.players.filter(x=>x!==p).map(x=>x.pts));return A(isFinal(g)?p.pts+q.pts<top+4:p.pts<top);}
+      case'event':{const o=q.opts;// Sometimes a little generosity wins the rubies.
+        if(q.ev==='potluck'){const L=[...o].sort((a,b)=>chipV(g,a)-chipV(g,b));return A(L[Math.min(L.length-1,Math.floor(rand()*2.2))]);}
+        if(q.ev==='poker'){const at=x=>x.start+(g.round>1?tailsBetween(x.pts,Math.max(...g.players.map(y=>y.pts))):0)+avg(x),n=g.players.filter(x=>x!==p&&at(x)>at(p)).length;return A(n===0?'3':n===1&&rand()<.5?'2':'1');}
+        if(o.includes('short'))return A(p.bag.filter(c=>c[0]==='w').length<p.bag.length/2?'short':'trail');if(o.includes('sip'))return A(g.players.some(q=>q.pts>p.pts)?'sip':'no');if(q.ev==='bets')return A(String(Math.max(0,Math.min(o.length-1,Math.round(g.players.length*.3+rand()-.5)))));if(o.includes('spaces'))return A(left(g)>0&&p.rubies%2?'ruby':'spaces');if(o.includes('oranges'))return A(isFinal(g)||p.rubies%2?'ruby':'oranges');if(o.includes('clean'))return A(left(g)>=3?'clean':'no');return A(['b1','r1'].find(c=>o.includes(c)&&g.supply[c]>0)||'no');}
       case'peek':{let best=null,bv=0;const pw=L?L.peekWhite:1.6,pc=L?L.peekColor:1;q.chips.forEach((c,j)=>{const f=wouldFizzle(g,p,c);if(f)return;let v=moveOf(g,p,c)-(c[0]==='w'?val(c)*pw:0)+(c[0]!=='w'?pc:0);if(v>bv){bv=v;best=j;}});return A(lv.brain&&knowsDraw(g,p)?brainPeek(g,i,best):best);}
       case'putback':return A(true);
       case'aside':return A(q.chips.map(()=>'pot'));

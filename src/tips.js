@@ -75,7 +75,8 @@ export function tipsUI(U){ // U: S,ic,btn,chip,st,esc,sheet,cfg,held,mi,save
     return`<div class="pz card" data-k="pz${P.n}">${P.q.buy?buyPuzzle(P.q,P):drawPuzzle(P.q,P)}</div><p class="note mid">${done?`${P.right} of ${done} right so far`:'No timer. Have a go.'}</p>
       <div class="dock">${btn('pznext',P.pick?'Next puzzle':'Skip',P.pick?'go':'')}</div>`;}
   /* the coach on the game screens. It is part of the game's own settings, so in a room only the host can turn it on, for everyone. */
-  const on=()=>S.g?.cfg.coach===true,line=h=>`<button class="coach" data-a="coach" aria-label="Coach: ${h.b}. ${h.t}. Tap for more"><small>${planName()}</small><b>${h.b}</b><span>${h.t}</span><em>Why?</em></button>`,planName=()=>`Plan: ${plan(U.stock(S.g),U.mi()).t}`;
+  // In Lights Out the coach would give away what the card hides, so it goes quiet while you draw.
+  const on=()=>S.g?.cfg.coach===true&&!(S.g.event==='lights'&&S.g.phase==='draw'),line=h=>`<button class="coach" data-a="coach" aria-label="Coach: ${h.b}. ${h.t}. Tap for more"><small>${planName()}</small><b>${h.b}</b><span>${h.t}</span><em>Why?</em></button>`,planName=()=>`Plan: ${plan(U.stock(S.g),U.mi()).t}`;
   const parts=n=>`<ol class="cparts">${PARTS.map((x,j)=>`<li class="${j===n?'on':j<n?'done':''}"><i>${j+1}</i><span>${x.t}</span></li>`).join('')}</ol>`;
   const now=()=>on()?hint(U.stock(S.g),U.mi()):null;
   const GO={draw:['Stop here','stopyes','Draw anyway','drawyes'],stop:['Draw','drawyes','Stop anyway','stopyes'],buy:['Look again','close','Buy it anyway','buyyes'],empty:['Keep shopping','close','Leave','buyyes'],answer:['Go back','close','Do it anyway','coachgo']};
@@ -104,7 +105,7 @@ export function tipsUI(U){ // U: S,ic,btn,chip,st,esc,sheet,cfg,held,mi,save
       A.ans=v=>{let x=null;if(on())try{x=warn(S.g,U.mi(),{t:'answer',v:JSON.parse(decodeURIComponent(v))});}catch{}if(x){S.coachAns=v;S.sheet={k:'coach',w:'answer',...x};}else was.ans(v);};
       A.coachgo=()=>{S.sheet=null;was.ans(S.coachAns);};
       A.coach=()=>{S.sheet={k:'coach'};};
-      A.coachtog=()=>{if(S.net||!S.g)return;S.g.cfg.coach=!on();if(S.sheet?.k==='coach')S.sheet=null;U.save();};
+      A.coachtog=()=>{if(S.net||!S.g)return;S.g.cfg.coach=S.g.cfg.coach!==true;if(S.sheet?.k==='coach')S.sheet=null;U.save();};
       Object.assign(A,{tips(){S.screen='tips';S.sheet=null;S.tp=null;T();},tipsx(){S.screen='home';},tptab(k){T().tab=k;scrollTo(0,0);},tpset(n){T().set=+n;},tpround(n){T().round=+n;},
         pznext(){next();scrollTo(0,0);},pzpick(v){const P=S.pz;if(!P||P.pick)return;P.pick=v;if(P.q.buy?P.opts[+v]===P.q.best:v===P.q.best)P.right++;}});
     }
