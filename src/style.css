@@ -275,3 +275,6 @@ button:focus-visible{outline:3px solid #2F7FD6;outline-offset:2px}
 .fz .chip{vertical-align:-3px;margin-right:2px}.news .chip{vertical-align:middle;margin-right:4px}
 .nodie{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;color:var(--soft);font-size:16px}.nodie span{position:relative;display:grid}.nodie .ic{width:30px;height:30px}.nodie .nox{position:absolute;inset:-3px;width:36px;height:36px}
 .tsp .ic{margin:0 1px}
+.bar .rd{flex-direction:column;justify-content:center;align-items:flex-start;gap:0;line-height:1.1}.bar .rd small{display:block!important;font-size:12.5px;line-height:1.15}.bar .rd b{font-size:17px}.bar .rd i{font-style:normal;font-weight:600;font-size:14px;color:var(--soft)}.bar .mnu,.pbar .mnu{flex:none;width:48px;padding:0!important;display:grid!important;place-items:center}.mnu .ic,.bar .mnu .ic{width:26px;height:26px}
+@media(max-width:430px){.bar{gap:6px}.bar>button{padding:0 9px}.bar .mine{font-size:17px;gap:7px}.bar.lots .spw{display:none}.bar .trip{flex:1 1 60px;min-width:0}}
+@media(max-width:350px){.bar .spw{display:none}.bar .mnu,.pbar .mnu{width:44px}.bar .rd b{font-size:16px}}

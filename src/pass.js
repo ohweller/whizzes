@@ -77,7 +77,7 @@ export function passUI(U){ // U: the shared bits of ui.js
     if(s.bag)return sheet(esc(p.name),`<p class="lead">${U.riskText(g,p)}.</p>${HS.on()||HS.hel()?HS.nextUp(p):''}${hide&&!E.dark(g,p)?pot(p):''}${E.dark(g,p)?'':U.sackHTML(p.bag)}`,{key:'tbag'+s.i,c:'bagsheet',foot:btn('close','Hide it','go')});
     return sheet(esc(p.name),`${HS.about(p)}${hide?`<p class="lead">${E.dark(g,p)?'It is too dark to see.':'Pots are hidden this round.'}</p>`:pot(rowOf(p))}`,{key:'tlook'+s.i,foot:!p.bot&&p.st==='draw'&&!S.show?btn('tpeek:'+s.i,`${esc(p.name)} only: my bag`):''});}
   /* screens for the table */
-  const bar=(x='')=>{const g=S.g;return`<div class="pbar"><button class="rd" data-a="menu" aria-label="Menu and scores"><b>${E.isFinal(g)?'Last round':`Round ${g.round}`}</b>${E.isFinal(g)?'':`<small>of ${g.cfg.rounds}</small>`}</button>${x}</div>`;};
+  const bar=(x='')=>{const g=S.g;return`<div class="pbar"><button class="rd" data-a="menu" aria-label="Menu and scores"><b>${E.isFinal(g)?'Last round':`Round ${g.round}`}</b>${E.isFinal(g)?'':`<small>of ${g.cfg.rounds}</small>`}</button>${x}${U.menuButton}</div>`;};
   const DO={draw:'Your turn to draw',shop:'Your turn at the stall',gems:'Your turn to spend rubies'};
   // What the last person did, as everyone at the table would have seen.
   function lately(){const g=S.g;if(P.what!=='draw'||E.lockstep(g))return'';const O=order(),q=O.slice(0,O.indexOf(P.seat)).filter(human).map(i=>g.players[i]).filter(p=>p.st!=='draw').at(-1);
